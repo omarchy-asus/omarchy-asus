@@ -26,7 +26,10 @@ kernel release, and depend on our kernel.
 
 **Building:** the chroot must have our `linux-omarchy-headers` of the same version, not stock's:
 `bin/build-pkg recipes/linux-omarchy-modules -I <stage>/linux-omarchy-headers-1:7.3.11-2.101-x86_64.pkg.tar.zst`
-(makechrootpkg installs it before the build).
+(makechrootpkg installs it before the build). The PR check does the same in its kernel job:
+`ci/changed-recipes` never puts this recipe in the matrix; it sets `modules=true` whenever the
+kernel builds (and building this recipe builds the kernel), and the kernel job then runs
+`ci/build-recipe --with <its linux-omarchy-headers> linux-omarchy-modules`.
 
 **Signing:** like upstream's packages, the modules are not signed at build time (Omarchy signs
 its own at publish time with its key, which we don't have). Our kernel has `MODULE_SIG` without

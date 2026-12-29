@@ -20,15 +20,18 @@
 #   fresh=<JSON list>: recipes to build even when an earlier run built the same tree
 #   nvidia_built=true|false (nvidia-open-dkms is in recipes)
 #   nvidia_compat=true|false (kernel or nvidia-open-dkms builds: compile NVIDIA against the headers)
+#   modules=true|false (linux-omarchy-modules builds, in the kernel job, against the
+#     headers that job built: its packages pin the kernel's exact version, so it
+#     builds whenever the kernel does, and listing it builds the kernel too)
 set -euo pipefail
 cd "$(dirname "$0")/.."
-KERNEL=linux-omarchy NVIDIA=nvidia-open-dkms
+KERNEL=linux-omarchy NVIDIA=nvidia-open-dkms MODULES=linux-omarchy-modules
 SHARED_INPUTS=(build/pacman.conf build/pacman-rc.conf bin/build-pkg)
 TOOLING_RE='^(ci/|build/|bin/build-pkg$|\.github/workflows/)'
 TOOLING_CANARY=omarchy-asus-keyring
 
 buildable() { [[ -f recipes/$1/PKGBUILD ]]; }
-all_small() { for d in recipes/*/PKGBUILD; do d=${d%/PKGBUILD}; d=${d#recipes/}; [[ $d == "$KERNEL" ]] || echo "$d"; done; }
+all_small() { for d in recipes/*/PKGBUILD; do d=${d%/PKGBUILD}; d=${d#recipes/}; [[ $d == "$KERNEL" || $d == "$MODULES" ]] || echo "$d"; done; }
 
 if [[ ${1:-} == --list ]]; then
     names=()
@@ -58,15 +61,19 @@ else
     tooling=$(grep -E "$TOOLING_RE" <<<"$files" || true)
 fi
 
-kernel=false nvidia_built=false small=()
+kernel=false nvidia_built=false modules=false small=()
 for n in $(printf '%s\n' "${names[@]}" | sort -u); do
     if ! buildable "$n"; then echo "==> skipping recipes/$n (no PKGBUILD)" >&2; continue; fi
     case $n in
         "$KERNEL") kernel=true ;;
+        "$MODULES") modules=true ;;
         "$NVIDIA") nvidia_built=true; small+=("$n") ;;
         *) small+=("$n") ;;
     esac
 done
+# The modules build against this run's kernel headers (their pin refuses any other).
+[[ $kernel == true ]] && buildable "$MODULES" && modules=true
+[[ $modules == true ]] && kernel=true
 fresh=()
 if [[ -n ${tooling:-} && $kernel == false && ${#small[@]} -eq 0 ]] && buildable "$TOOLING_CANARY"; then
     echo "==> build tooling changed and nothing else builds: building $TOOLING_CANARY fresh" >&2
@@ -77,9 +84,10 @@ nvidia_compat=false
 
 to_json() { printf '%s\n' "$@" | python3 -c 'import json,sys; print(json.dumps([l for l in sys.stdin.read().split() if l]))'; }
 json=$(to_json "${small[@]}")
-echo "==> plan: recipes=$json kernel=$kernel nvidia_compat=$nvidia_compat" >&2
+echo "==> plan: recipes=$json kernel=$kernel modules=$modules nvidia_compat=$nvidia_compat" >&2
 echo "recipes=$json"
 echo "fresh=$(to_json "${fresh[@]}")"
 echo "kernel=$kernel"
+echo "modules=$modules"
 echo "nvidia_built=$nvidia_built"
 echo "nvidia_compat=$nvidia_compat"

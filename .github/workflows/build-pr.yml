@@ -13,7 +13,8 @@ name: Build changed packages
 # a key or a secret, and the token is read-only.
 #
 # ci/changed-recipes has the planning rules. linux-omarchy has its own job
-# (big disk, long timeout, and optionally the build host's runner: below); when it or nvidia-open-dkms builds, nvidia-compat
+# (big disk, long timeout, and optionally the build host's runner: below), and builds
+# linux-omarchy-modules after it, against its headers; when it or nvidia-open-dkms builds, nvidia-compat
 # compiles our NVIDIA module against our kernel headers with dkms, taking
 # whichever side this run did not build from the signed x86_64 release.
 #
@@ -71,6 +72,7 @@ jobs:
     outputs:
       recipes: ${{ steps.plan.outputs.recipes }}
       kernel: ${{ steps.plan.outputs.kernel }}
+      modules: ${{ steps.plan.outputs.modules }}
       nvidia_built: ${{ steps.plan.outputs.nvidia_built }}
       nvidia_compat: ${{ steps.plan.outputs.nvidia_compat }}
       fresh: ${{ steps.plan.outputs.fresh }}
@@ -104,7 +106,7 @@ jobs:
           {
             echo "### Build plan"
             echo
-            sed 's/^/- /' "$GITHUB_OUTPUT" | grep -E '^- (channel|recipes|kernel|nvidia_compat)='
+            sed 's/^/- /' "$GITHUB_OUTPUT" | grep -E '^- (channel|recipes|kernel|modules|nvidia_compat)='
           } >> "$GITHUB_STEP_SUMMARY"
 
   build:
@@ -310,6 +312,43 @@ jobs:
           if-no-files-found: error
           retention-days: 7
           compression-level: 0
+      # linux-omarchy-modules (the prebuilt NVIDIA and other out-of-tree modules) pins
+      # the kernel's exact version and refuses other headers, so it builds here, after
+      # the kernel, against the linux-omarchy-headers this job just built or reused
+      # (ci/build-recipe --with). Always built, never reused: it takes minutes.
+      - name: Modules - build linux-omarchy-modules
+        if: needs.changes.outputs.modules == 'true'
+        id: modules
+        env:
+          ROOT: ${{ steps.disk.outputs.dir || format('{0}/omarchy-asus-build', runner.temp) }}
+          CHANNEL: ${{ needs.changes.outputs.channel }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          headers=()
+          for f in "$ROOT"/out/linux-omarchy-headers-[0-9]*.pkg.tar.zst; do headers+=("${f##*/}"); done
+          (( ${#headers[@]} == 1 )) || { echo "::error::expected one linux-omarchy-headers package in $ROOT/out, found ${#headers[@]}"; exit 1; }
+          mkdir -p "$ROOT/modout"
+          echo "dir=$ROOT/modout" >> "$GITHUB_OUTPUT"
+          docker run --rm -v "$PWD:/repo:ro" -v "$ROOT/out:/kpkgs:ro" -v "$ROOT/modout:/out" \
+            "$BUILDER_IMAGE" /repo/ci/build-recipe --channel "$CHANNEL" --with "/kpkgs/${headers[0]}" linux-omarchy-modules
+          ls -l "$ROOT/modout"
+          { echo "### linux-omarchy-modules"; echo; echo '```'; ls -l "$ROOT/modout"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      # Named apart from pkgs-linux-omarchy-*, which nvidia-compat fetches.
+      - name: Modules - upload linux-omarchy-modules (unsigned)
+        if: needs.changes.outputs.modules == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: modules-linux-omarchy-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ steps.modules.outputs.dir }}/*.pkg.tar.zst
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+      - name: Modules - clean up their packages
+        if: always() && runner.environment == 'self-hosted' && steps.modules.outputs.dir != ''
+        env:
+          DIR: ${{ steps.modules.outputs.dir }}
+        run: docker run --rm -v "$DIR:/d" "$BUILDER_IMAGE" sh -c 'rm -rf /d/*' && rmdir "$DIR"
       # The container writes the build tree and packages as root, which the
       # build host's runner can't delete; remove them from a container, pass
       # or fail, so no run leaves ~30 GB behind. A cancelled run can leave the
