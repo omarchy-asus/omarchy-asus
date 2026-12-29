@@ -27,7 +27,7 @@ RM reports the waiter already signalled; NVIDIA/open-gpu-kernel-modules#1368): N
 release has the same `nvKmsKapiFree(cb)` in the `NVOS_STATUS_ERROR_ALREADY_SIGNALLED` case of
 `nvkms-kapi-sync.c` (the PR itself is still open; NVIDIA lands fixes through releases).
 
-`linux-omarchy` applies the same patches to its prebuilt `linux-omarchy-nvidia-open` modules
-(`recipes/linux-omarchy/nvidia-000N-*.diff`); keep the two in step.
+`linux-omarchy-modules` applies the same patches to its prebuilt `linux-omarchy-nvidia-open` modules
+(`recipes/linux-omarchy-modules/nvidia-000N-*.patch`); keep the two in step.
 
 `INSTALL.md` is the historical local-install note from before the repo existed.

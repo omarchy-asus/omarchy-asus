@@ -1,0 +1,16 @@
+--- a/PKGBUILD
++++ b/PKGBUILD
+@@ -379,4 +379,13 @@
+   }"
+ done
+ 
++# omarchy-asus: these modules are built against our linux-omarchy-headers, so each
++# package depends on our kernel, whose version this recipe shares (epoch:pkgver-pkgrel),
++# instead of upstream's. Rewrites every "linux-omarchy=..." in the package functions;
++# _package-*'s headers check compares against that same pin.
++for _p in "${pkgname[@]}"; do
++  eval "$(declare -f "package_$_p" |
++    sed -E "s/\"$_kernel=[^\"]*\"/\"$_kernel=${epoch}:${pkgver}-${pkgrel}\"/g")"
++done
++
+ # vim:set ts=8 sts=2 sw=2 et:
