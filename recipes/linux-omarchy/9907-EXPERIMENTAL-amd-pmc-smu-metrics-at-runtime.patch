@@ -33,10 +33,14 @@ Nothing is sent to the SMU unless the file is read or written.
 
 Tracked in omarchy-asus #249 (refs #353).
 ---
+ drivers/platform/x86/amd/pmc/pmc.c | 137 +++++++++++++++++++++++++++++
+ 1 file changed, 137 insertions(+)
+
 diff --git a/drivers/platform/x86/amd/pmc/pmc.c b/drivers/platform/x86/amd/pmc/pmc.c
+index ef8c454fe..5cbe32b43 100644
 --- a/drivers/platform/x86/amd/pmc/pmc.c
 +++ b/drivers/platform/x86/amd/pmc/pmc.c
-@@ -26,6 +26,8 @@
+@@ -27,6 +27,8 @@
  #include <linux/platform_data/x86/amd-pmc.h>
  #include <linux/rtc.h>
  #include <linux/serio.h>
@@ -45,10 +49,11 @@ diff --git a/drivers/platform/x86/amd/pmc/pmc.c b/drivers/platform/x86/amd/pmc/p
  #include <linux/suspend.h>
  #include <linux/seq_file.h>
  #include <linux/uaccess.h>
-@@ -507,6 +509,138 @@
+@@ -507,6 +509,138 @@ static int amd_pmc_idlemask_show(struct seq_file *s, void *unused)
+ }
  DEFINE_SHOW_ATTRIBUTE(amd_pmc_idlemask);
  
- /*
++/*
 + * EXPERIMENTAL: the SMU metrics table at runtime. smu_fw_info only shows
 + * what the SMU last wrote to the table, which it does when amd_pmc sends
 + * SMU_MSG_LOG_DUMP_DATA on s2idle resume. A read of smu_metrics_runtime
@@ -180,14 +185,13 @@ diff --git a/drivers/platform/x86/amd/pmc/pmc.c b/drivers/platform/x86/amd/pmc/p
 +	.release = single_release,
 +};
 +
-+/*
+ /*
   * EXPERIMENTAL: the idlemask at a stage of an s2idle, only with
   * pm_debug_messages on. Cezanne needs an SMU version check first; skip it.
-  */
-@@ -545,6 +679,9 @@
- 			    &s0ix_stats_fops);
- 	debugfs_create_file("amd_pmc_idlemask", 0644, dev->dbgfs_dir, dev,
- 			    &amd_pmc_idlemask_fops);
+@@ -547,6 +681,9 @@ static void amd_pmc_dbgfs_register(struct amd_pmc_dev *dev)
+ 	if (dev->cpu_info->scratch_reg)
+ 		debugfs_create_file("amd_pmc_idlemask", 0644, dev->dbgfs_dir, dev,
+ 					&amd_pmc_idlemask_fops);
 +	/* EXPERIMENTAL: sends the SMU a message on each read (see above) */
 +	debugfs_create_file("smu_metrics_runtime", 0600, dev->dbgfs_dir, dev,
 +			    &smu_metrics_runtime_fops);

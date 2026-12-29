@@ -42,7 +42,6 @@ An upstream state that changes is updated here, with the date it was checked.
 | [hid-asus Win-lock pass-through](#kernel-0568-winlock) | linux-omarchy | 0568 | both | open |
 | [i2c-designware RX FIFO threshold](#kernel-0569-i2c-designware) | linux-omarchy | 0569 | both | merged-unreleased |
 | [GL9767 SD reader runtime PM with the slot empty](#kernel-0570-gl9767-rpm) | linux-omarchy | 0570 | RC only | not submitted |
-| [amdgpu display power backports](#kernel-0481-amdgpu-display-power) | linux-omarchy | 0481 | both | merged-unreleased |
 | [amdgpu replays DMUB HPDs skipped in resume](#kernel-0482-dmub-hpd-replay) | linux-omarchy | 0482 | RC only | not submitted |
 | [gpiolib-acpi ignores GPIO 16 wakeups on the GA605KM](#kernel-0773-gpio16-wake) | linux-omarchy | 0773 | both | not submitted |
 | [asus-armoury GA605KM power limits](#kernel-0807-armoury-power-limits) | linux-omarchy | 0807 | both | not submitted |
@@ -107,7 +106,7 @@ we no longer carry.
 
 ## Kernel: linux-omarchy
 
-RC 7.2.15-1.101 (`main`), Quattro 7.2.8-9.4. The patch list is `recipes/linux-omarchy/DELTA`; the
+1:7.3.11-2.101 on `main` (Linux 7.3.11, Omarchy's 1:7.3.11-2). The patch list is `recipes/linux-omarchy/DELTA`; the
 why, the risks and the long test scripts are in `recipes/linux-omarchy/NOTES.md`. Our patches have
 no `.sig` (upstream's patch signatures use the Omarchy kernel maintainer's key); their checksums
 pin them. The G16 test kit (`recipes/linux-omarchy/g16-test/`) runs a check for each patch.
@@ -205,45 +204,6 @@ sent; a human decides. Add the `Assisted-by:` tag the kernel's rules on AI assis
 > true, and arms card-insert wakeup. Resume re-applies the vendor config-space settings and
 > rescans only when the wakeup found a card. A run of wakes with no card turns runtime suspend
 > off until the next card change, so a noisy card-detect line can't make it cycle.
-
-<a id="kernel-0481-amdgpu-display-power"></a>
-### amdgpu display power backports (0481)
-
-- **Component:** `linux-omarchy`, `0481-drm-amd-display-power-backports.patch`, after the last
-  upstream `04xx` patch (upstream's own `0481-amd-display-dcn31-compbuf-wait.patch` on 7.2.15). Both
-  channels, carried since 7.2.8-9.3 (#8, `62a3ea67`), booted on the G16 on 2026-10-20.
-- **Fixes:** amdgpu display changes for the G16's Radeon 860M and OLED eDP:
-  - self-refresh (PSR/Replay) off on tearing (async) flips (`2e54a92e0136`): carried up to RC
-    7.2.8-9.113; the 7.2.15 base has it from 7.2.11 stable (`04ee82fec489`), so RC 7.2.15-1.101
-    dropped this part (Quattro's 7.2.8 build still carries it);
-  - an orphaned pipe left by firmware is torn down on boot, so it no longer blocks s0i3 on
-    suspend (`98e08a815ef6`);
-  - CACP for the OLED eDP, hand-ported from `7b0cc3085216`: adds
-    `card*-eDP-1/amdgpu/panel_power_savings` (0-4). It boots at 0 and nothing in this repo
-    enables it (no cmdline, udev rule or ppd action).
-
-  An optional staging fix (`37230d7cb7`, flush ISM work before releasing the stream) is not
-  carried.
-- **Test:** `cat /sys/class/drm/card*-eDP-1/amdgpu/panel_power_savings` reads `0`;
-  `/sys/power/mem_sleep` lists `[s2idle]`, and after a suspend
-  `sudo cat /sys/kernel/debug/amd_pmc/s0ix_stats` shows s0i3 residency going up; a game or video
-  with tearing on shows no PSR flicker.
-- **Measurements (G16, 7.2.8-9.3, 2026-10-20, power-profiles-daemon owning the profile):**
-
-  | state | ppd profile | `card1-eDP-1/amdgpu/panel_power_savings` |
-  |---|---|---|
-  | battery | balanced | 0 |
-  | battery | power-saver (`omarchy-powerprofiles-set battery power-saver`, read after 4 s) | 0 |
-  | battery, back to balanced | balanced | 0 |
-
-  ppd's `amdgpu_panel_power` action left the level at 0, so CACP stays off. Not checked: AC in
-  power-saver, and whether a later ppd release turns the action on by default.
-- **Upstream: merged-unreleased.** Checked 2026-10-25: all three are in mainline 7.3
-  (`98e08a815ef6` and `7b0cc3085216` by 7.3-rc1, `2e54a92e0136` by rc7; `2e54a92e0136` is in 7.2.11
-  stable too). Nothing to submit.
-- **Drop when:** linux-omarchy rebases onto a 7.3 Omarchy kernel (the self-refresh part went at
-  7.2.15 on RC, as above).
-- **Notes:** formerly tracked in issue #46.
 
 <a id="kernel-0482-dmub-hpd-replay"></a>
 ### amdgpu replays DMUB HPDs skipped during resume (0482)
@@ -697,11 +657,13 @@ split), so Omarchy's own NVIDIA patches ship in ours too. `recipes/nvidia-open-d
 lists 0001-0002, so the daily check reports their pull requests' state. When no patch is left,
 unpublish the package.
 
-Since linux-omarchy 7.2.15-4.102 the same patches are also applied to the NVIDIA modules
-upstream now prebuilds in the kernel recipe (`linux-omarchy-nvidia-open`, which conflicts with
-`nvidia-open-dkms`), as `recipes/linux-omarchy/nvidia-000N-*.diff`. Refreshing or dropping a
-patch here does the same to its copy there, in the same pull request
-(`recipes/linux-omarchy/NOTES.md`, "NVIDIA fixes on the prebuilt modules").
+From linux-omarchy 7.2.15-4.102 the same patches were also applied to the NVIDIA modules
+upstream prebuilt in the kernel recipe (`linux-omarchy-nvidia-open`, which conflicts with
+`nvidia-open-dkms`). Upstream's 7.3.11 moved those modules into a recipe of their own
+(`linux-omarchy-modules`), so the kernel recipe carries no NVIDIA copies any more: our build of that
+recipe, `recipes/linux-omarchy-modules` (built against our headers, at the kernel's version),
+carries them as `nvidia-0001`, `nvidia-0002` and `nvidia-0004` (`recipes/linux-omarchy-modules/NOTES.md`).
+Refreshing or dropping a patch here does the same to its copy there, in the same pull request.
 
 <a id="nvidia-0001-hibernate-power-off"></a>
 ### Hibernate power-off (0001, NVIDIA/open-gpu-kernel-modules#1412)
@@ -2448,12 +2410,13 @@ Work still in issues, not in any recipe on `main` today:
 | hyprland `output-late-bind-inert.patch`, late binds to removed outputs are inert (#422) | hyprland, both channels | hyprland 0.57.2-12.101 | backport of Hyprland `c7932c6ef` + `5b6b75ac5`, both in 0.57.2 (the patch reverse-applies there) |
 | hyprland `output-global-destroy-delay.patch`, removed wl_output globals destroyed 5 s later (#422) | hyprland, both channels | hyprland 0.57.2-12.101 | Omarchy's hyprland recipe carries the same fix as `wl-output-global-grace.patch` (5 s, as wlroots; omacom/omarchy-pkgs `pkgbuilds/hyprland`), taken over ours; the sandboxed-client part it lacks stays as [output-defunct-global-unprivileged](#hyprland-output-defunct-global-unprivileged) |
 | hyprland `session-lock-removed-output.patch`, lock surfaces on removed outputs are inert (#131) | hyprland, main (Quattro) | hyprland 0.57.2-12.101 | hyprwm/Hyprland#16784 (`8b6f4329` on `main`, `518be87e` on the release branch) is in 0.57.1, so in 0.57.2 |
+| 0481, amdgpu display power backports (an orphaned pipe torn down on boot for s0i3, `98e08a815ef6`; CACP for the OLED eDP, hand-ported from `7b0cc3085216`) | linux-omarchy, both channels | linux-omarchy 1:7.3.11-2.101 | both commits are in mainline 7.3 (by 7.3-rc1), so in the 7.3.11 base: the patch no longer applies (reversed) and 7.3's `amdgpu_dm_backlight.c` has `panel_power_savings` with CACP. Formerly issue #46 |
 | 0003, nvkms semaphore-surface callback leak (NVIDIA/open-gpu-kernel-modules#1368) | nvidia-open-dkms (and its copy on linux-omarchy's prebuilt modules), both channels | nvidia-open-dkms 620.85.02-7.101, linux-omarchy 1:7.3.11-2.101 | NVIDIA's 620.85.02 release frees the callback record itself (`nvKmsKapiFree(cb)` in the `NVOS_STATUS_ERROR_ALREADY_SIGNALLED` case of `nvkms-kapi-sync.c`), the same one line as the patch; the pull request is still open because NVIDIA lands fixes through its releases. Formerly issue #13 |
 | 9900, EXPERIMENTAL Zen 5c-first soft park (five default-off scheduler knobs: amd_hfi ranking, soft wakeup preference, workload-class steering, SMT packing, NOHZ idle balancer) | linux-omarchy, both channels, ours-only | RC linux-omarchy 7.2.8-9.112; Quattro keeps its frozen build until it picks up the trunk | the battery A/B (#10, 2026-10-27, console only on the G16) found no win at idle: ranking efficiency or inverted, wake_preferred all and wake_pack each within 0.03 W of stock, all three together 0.14 W worse; RAPL package power is only 0.36-0.43 W at idle, so the cores have almost nothing left to save. The light-load half was not run; the CPU-setting A/B (#328) found nothing under light load either |
 | 0028, the lock takes typing after an NVIDIA VT switch (#302, #393) | omarchy RC | RC 4.5.0-3.101 | upstream's omacom/omarchy#17277 (`00e4a1223` on `v4-5-0`) is in v4.5.0, the release this build is based on. It made `LockView.qml` give the password field its focus back after a VT switch and the first blank countdown after a resume 15 s; Hyprland's [seat-leave](#hyprland-seat-leave) patch stays for other Qt windows |
 | 0014-0015, webcam menu guard from udev | omarchy, both channels | RC 4.5.0-3.101; Quattro with its move to the 4.5 recipes (#411) | upstream's omacom/omarchy#15910 (`7388fe251` on `v4-5-0`, merged on `quattro` as `2afe8589`) is in v4.5.0, with the same `bin/omarchy-hw-webcam` RC's patches made (Quattro's older 0015, `6c7d7001` alone, lacked #15910's v4l2loopback fix). Measured on the G16 at `6c7d7001`: 125 ms per call with the camera awake about 2.6 s, against about 5.5 ms with it left suspended. Formerly issue #30 |
 | general-0003, the lock's password field lost the keyboard after a suspend (#295) | omarchy RC | RC 4.5.0rc1-1.110 (#306) | the Hyprland seat fix ([seat-leave](#hyprland-seat-leave)) sends `wl_keyboard.leave`, so Qt re-activates the lock window with stock `LockView.qml`; reverted on the fork by `b5af08c6` |
 | 0018, launcher icon index throttle | omarchy, both channels | RC 4.5.0rc1-1.109 (#299); Quattro with its move to the 4.5 recipes (#411) | replaced by upstream's omacom/omarchy#14992, carried as [general-0004](#omarchy-general-0004-app-library). Its follow-up plan (rescan on open only when the icon theme caches changed, single-pass indexing) was never written or submitted. Formerly issue #33 |
-| 0481's self-refresh-on-tearing-flips part (`2e54a92e0136`) | linux-omarchy, part of [0481](#kernel-0481-amdgpu-display-power) | RC linux-omarchy 7.2.15-1.101; Quattro keeps it until it picks up the trunk | in 7.2.11 stable (`04ee82fec489`), so in the 7.2.15 base; the rest of 0481 stays |
+| 0481's self-refresh-on-tearing-flips part (`2e54a92e0136`) | linux-omarchy, part of 0481 | RC linux-omarchy 7.2.15-1.101 | in 7.2.11 stable (`04ee82fec489`), so in the 7.2.15 base; the rest of 0481 went in 1:7.3.11-2.101 (above) |
 | `asus-zephyrus-g16-control`, the G16 Control widget package | asus-rog-nkey-winlock | RC (0.1.0-103 replaces it) | the widget is the omarchy-asus plugin (#183); RC's `asus-rog-nkey-winlock` replaces the transitional package |
 | hid-asus Win-lock DKMS module (`recipes/hid-asus-winlock-dkms-reference/`) | out of tree | linux-omarchy 7.2.8-9.1 | the same patch is in the kernel as [0568](#kernel-0568-winlock); kept as a reference, not built |

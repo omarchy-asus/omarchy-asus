@@ -51,10 +51,18 @@ is initialised but never queued; the trace check is one READ_ONCE()).
 
 Tracked in omarchy-asus #353 (refs #249).
 ---
+ .../gpu/drm/amd/display/amdgpu_dm/amdgpu_dm.c | 108 ++++++++++++++++++
+ .../gpu/drm/amd/display/amdgpu_dm/amdgpu_dm.h |  14 +++
+ .../amd/display/amdgpu_dm/amdgpu_dm_crtc.c    |   3 +
+ drivers/gpu/drm/amd/display/dc/core/dc.c      |   4 +
+ drivers/gpu/drm/amd/display/dc/dc.h           |   3 +
+ 5 files changed, 132 insertions(+)
+
 diff --git a/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm.c b/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm.c
+index dc04e5a85..af01b28bf 100644
 --- a/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm.c
 +++ b/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm.c
-@@ -74,6 +74,7 @@
+@@ -81,6 +81,7 @@
  #include <linux/moduleparam.h>
  #include <linux/types.h>
  #include <linux/pm_runtime.h>
@@ -62,15 +70,15 @@ diff --git a/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm.c b/drivers/gpu/drm
  #include <linux/pci.h>
  #include <linux/power_supply.h>
  #include <linux/firmware.h>
-@@ -175,6 +176,7 @@
+@@ -129,6 +130,7 @@ MODULE_FIRMWARE(FIRMWARE_NAVI12_DMCU);
  /* basic init/fini API */
  static int amdgpu_dm_init(struct amdgpu_device *adev);
  static void amdgpu_dm_fini(struct amdgpu_device *adev);
 +static void dm_idle_all_off_worker(struct work_struct *work);
- static bool is_freesync_video_mode(const struct drm_display_mode *mode, struct amdgpu_dm_connector *aconnector);
- static void reset_freesync_config_for_crtc(struct dm_crtc_state *new_crtc_state);
- static struct amdgpu_i2c_adapter *
-@@ -2111,6 +2113,8 @@
+ 
+ /*
+  * initializes drm_device display related structures, based on the information
+@@ -475,6 +477,8 @@ static int amdgpu_dm_init(struct amdgpu_device *adev)
  
  	mutex_init(&adev->dm.dpia_aux_lock);
  	mutex_init(&adev->dm.dc_lock);
@@ -79,7 +87,7 @@ diff --git a/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm.c b/drivers/gpu/drm
  	mutex_init(&adev->dm.audio_lock);
  
  	spin_lock_init(&adev->dm.dmub_lock);
-@@ -2490,6 +2494,9 @@
+@@ -853,6 +857,9 @@ static void amdgpu_dm_fini(struct amdgpu_device *adev)
  {
  	int i;
  
@@ -89,7 +97,7 @@ diff --git a/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm.c b/drivers/gpu/drm
  	if (adev->dm.vblank_control_workqueue) {
  		destroy_workqueue(adev->dm.vblank_control_workqueue);
  		adev->dm.vblank_control_workqueue = NULL;
-@@ -3568,6 +3575,9 @@
+@@ -1572,6 +1579,9 @@ static int dm_suspend(struct amdgpu_ip_block *ip_block)
  	struct amdgpu_device *adev = ip_block->adev;
  	struct amdgpu_display_manager *dm = &adev->dm;
  
@@ -99,7 +107,7 @@ diff --git a/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm.c b/drivers/gpu/drm
  	if (amdgpu_in_reset(adev)) {
  		enum dc_status res;
  
-@@ -11388,6 +11398,101 @@
+@@ -4656,6 +4666,101 @@ bool amdgpu_dm_idle_headless(struct amdgpu_device *adev)
  	       adev->dm.dc->current_state->stream_count == 0;
  }
  
@@ -201,23 +209,25 @@ diff --git a/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm.c b/drivers/gpu/drm
  static void amdgpu_dm_commit_streams(struct drm_atomic_commit *state,
  					struct dc_state *dc_state)
  {
-@@ -11570,6 +11675,9 @@
+@@ -4818,6 +4923,9 @@ static void amdgpu_dm_commit_streams(struct drm_atomic_commit *state,
  	/* Allow idle optimization when vblank count is 0 for display off */
- 	if ((dm->active_vblank_irq_count == 0) && amdgpu_dm_idle_headless(dm->adev))
+ 	if (dm->active_vblank_irq_count == 0 && amdgpu_dm_idle_headless(dm->adev))
  		dc_allow_idle_optimizations(dm->dc, true);
 +	/* EXPERIMENTAL (9908): keep it allowed while every CRTC stays off */
 +	if (dc_state->stream_count == 0)
 +		amdgpu_dm_idle_all_off_kick(dm, 0);
  	mutex_unlock(&dm->dc_lock);
  
- 	for_each_new_crtc_in_state(state, crtc, new_crtc_state, i) {
+ 	bool frl_stream_found = false;
 diff --git a/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm.h b/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm.h
+index 7b1534c9e..f659e3282 100644
 --- a/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm.h
 +++ b/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm.h
-@@ -750,6 +750,19 @@
+@@ -753,6 +753,19 @@ struct amdgpu_display_manager {
+ 	struct delayed_work hdmi_frl_status_polling_work;
  	unsigned int hdmi_frl_status_polling_delay_ms;
  
- 	/**
++	/**
 +	 * @idle_all_off_work:
 +	 *
 +	 * EXPERIMENTAL (amdgpu.dm_idle_all_off): re-allows idle optimizations
@@ -230,22 +240,22 @@ diff --git a/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm.h b/drivers/gpu/drm
 +	 */
 +	unsigned int idle_all_off_reallows;
 +
-+	/**
+ 	/**
  	 * @dm_boot_time_crc_info:
  	 *
- 	 * Buffer info for the boot time crc.
-@@ -1197,6 +1210,7 @@
+@@ -1160,6 +1173,7 @@ void dm_free_gpu_mem(struct amdgpu_device *adev,
  
  bool amdgpu_dm_is_headless(struct amdgpu_device *adev);
  bool amdgpu_dm_idle_headless(struct amdgpu_device *adev);
 +void amdgpu_dm_idle_all_off_kick(struct amdgpu_display_manager *dm, unsigned int delay_ms);
  
- void hdmi_cec_set_edid(struct amdgpu_dm_connector *aconnector);
- void hdmi_cec_unset_edid(struct amdgpu_dm_connector *aconnector);
+ bool amdgpu_dm_crtc_complete_writeback(struct amdgpu_crtc *acrtc);
+ 
 diff --git a/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_crtc.c b/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_crtc.c
+index b413a95f9..0adf1e71f 100644
 --- a/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_crtc.c
 +++ b/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_crtc.c
-@@ -230,6 +230,9 @@
+@@ -240,6 +240,9 @@ STATIC_IFN_KUNIT void amdgpu_dm_crtc_vblank_control_worker(struct work_struct *w
  			dm->active_vblank_irq_count--;
  		amdgpu_dm_ism_commit_event(&vblank_work->acrtc->ism,
  				DM_ISM_EVENT_ENTER_IDLE_REQUESTED);
@@ -256,9 +266,10 @@ diff --git a/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_crtc.c b/drivers/gp
  
  	mutex_unlock(&dm->dc_lock);
 diff --git a/drivers/gpu/drm/amd/display/dc/core/dc.c b/drivers/gpu/drm/amd/display/dc/core/dc.c
+index 95110dd65..8be069c9f 100644
 --- a/drivers/gpu/drm/amd/display/dc/core/dc.c
 +++ b/drivers/gpu/drm/amd/display/dc/core/dc.c
-@@ -6510,6 +6510,10 @@
+@@ -6694,6 +6694,10 @@ void dc_allow_idle_optimizations_internal(struct dc *dc, bool allow, char const
  		DC_LOG_DEBUG("%s: %s\n", __func__, allow ? "enabled" : "disabled");
  	}
  
@@ -270,9 +281,10 @@ diff --git a/drivers/gpu/drm/amd/display/dc/core/dc.c b/drivers/gpu/drm/amd/disp
  	if (dc->clk_mgr != NULL && dc->clk_mgr->funcs->get_hard_min_fclk)
  		idle_fclk_khz = dc->clk_mgr->funcs->get_hard_min_fclk(dc->clk_mgr);
 diff --git a/drivers/gpu/drm/amd/display/dc/dc.h b/drivers/gpu/drm/amd/display/dc/dc.h
+index 871063f80..8b989f830 100644
 --- a/drivers/gpu/drm/amd/display/dc/dc.h
 +++ b/drivers/gpu/drm/amd/display/dc/dc.h
-@@ -2924,6 +2924,9 @@
+@@ -3250,6 +3250,9 @@ bool dc_is_plane_eligible_for_idle_optimizations(struct dc *dc,
  
  void dc_allow_idle_optimizations_internal(struct dc *dc, bool allow, const char *caller_name);
  void dc_exit_ips_for_hw_access_internal(struct dc *dc, const char *caller_name);

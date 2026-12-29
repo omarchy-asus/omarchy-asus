@@ -29,14 +29,16 @@ The hotplug uevent is kept for compositors that expect it.
 
 Not upstream; tracked in omarchy-asus #172.
 ---
- drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm.c | 67 +++++++++++++++++++
- 1 file changed, 67 insertions(+)
+ .../display/amdgpu_dm/amdgpu_dm_backlight.c   | 68 +++++++++++++++++++
+ 1 file changed, 68 insertions(+)
 
---- a/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm.c
-+++ b/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm.c
-@@ -8241,6 +8241,69 @@
- 	return sysfs_emit(buf, "%u\n", val);
+diff --git a/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_backlight.c b/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_backlight.c
+index 59e0f6e2e..a1d150339 100644
+--- a/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_backlight.c
++++ b/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_backlight.c
+@@ -702,6 +702,70 @@ ssize_t panel_power_savings_show(struct device *device,
  }
+ EXPORT_IF_KUNIT(panel_power_savings_show);
  
 +/*
 + * Commit the connector and its CRTC unchanged, so that the ABM/CACP level just
@@ -101,10 +103,11 @@ Not upstream; tracked in omarchy-asus #172.
 +	return ret;
 +}
 +
- static ssize_t panel_power_savings_store(struct device *device,
- 					 struct device_attribute *attr,
- 					 const char *buf, size_t count)
-@@ -8269,6 +8332,10 @@
++
+ STATIC_IFN_KUNIT
+ ssize_t panel_power_savings_store(struct device *device,
+ 				 struct device_attribute *attr,
+@@ -731,6 +795,10 @@ ssize_t panel_power_savings_store(struct device *device,
  	if (ret)
  		return ret;
  
@@ -115,5 +118,3 @@ Not upstream; tracked in omarchy-asus #172.
  	drm_kms_helper_hotplug_event(dev);
  
  	return count;
--- 
-2.51.0

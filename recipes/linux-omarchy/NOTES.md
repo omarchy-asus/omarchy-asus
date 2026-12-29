@@ -3,31 +3,40 @@
 ## Base
 
 - Upstream recipe: `pkgbuilds/linux-omarchy` in omacom/omarchy-pkgs.
-- Tracks linux-omarchy **7.2.15-4**.
-- Our version: **7.2.15-4.102**. Builds three split packages from one pkgbase:
-  `linux-omarchy`, `linux-omarchy-headers` (headers are required by DKMS
-  modules such as nvidia-open-dkms) and, since upstream's 7.2.15-4,
-  `linux-omarchy-nvidia-open` (NVIDIA's open modules prebuilt for this kernel;
-  conflicts with nvidia-open-dkms).
+- Tracks linux-omarchy **1:7.3.11-2** (epoch 1, Linux 7.3.11).
+- Our version: **1:7.3.11-2.101** (kernel release `7.3.11-2.101-omarchy`). Builds two split
+  packages, `linux-omarchy` and `linux-omarchy-headers` (the headers DKMS modules such as
+  nvidia-open-dkms build against).
 
-## NVIDIA fixes on the prebuilt modules (nvidia-*.diff)
+## NVIDIA's prebuilt modules moved out of this recipe (7.3.11)
 
-Upstream's 7.2.15-4 builds NVIDIA's open kernel modules inside this recipe and
-ships them as `linux-omarchy-nvidia-open`, which conflicts with (and so replaces)
-our patched `nvidia-open-dkms`. So the prebuilt modules get the same four fixes:
-`nvidia-000N-*.diff` are copies of `recipes/nvidia-open-dkms/000N-*.patch`
-(named `.diff` so prepare()'s kernel `*.patch` loop skips them), applied to
-`$srcdir/$_nvidia` by the prepare() hunk in `pkgbuild-nvidia-patches.diff`.
-Keep them identical to the nvidia-open-dkms copies: when one of those changes or
-drops, change or drop it here in the same pull request (docs/deltas.md, NVIDIA
-section). When upstream's `_nvidiaver` moves, check they still apply at fuzz 0
-(`--verify` does).
+From 7.2.15-4 to 7.2.15-4.102 this recipe also built `linux-omarchy-nvidia-open` (NVIDIA's open
+modules prebuilt for the kernel), with our nvidia-open-dkms fixes applied as `nvidia-000N-*.diff`
+by `pkgbuild-nvidia-patches.diff`. Upstream's 7.3.11 kernel recipe no longer builds any
+out-of-tree module: a new recipe, `pkgbuilds/linux-omarchy-modules`, builds
+`linux-omarchy-nvidia-open` (with Omarchy's own NVIDIA patches), `-nvidia-580xx`, `-ipu7`,
+`-v4l2loopback`, `-openrazer` and `-xpadneo` against `linux-omarchy-headers`, each depending on
+exactly `linux-omarchy=1:7.3.11-2`. So `pkgbuild-nvidia-patches.diff` and the `nvidia-*.diff`
+copies are gone from this recipe.
+
+Stock's module packages can't be installed next to our kernel (their exact
+`linux-omarchy=1:7.3.11-2` dependency, and modules built for `7.3.11-2-omarchy`), so
+`recipes/linux-omarchy-modules` builds them against our headers, with our NVIDIA fixes, at this
+recipe's exact version. The two recipes are published together: a machine with any
+`linux-omarchy-*` module package installed can't take this kernel without them, and a pkgrel
+bump here needs the same bump and a rebuild there.
 
 ## What we change
 
 Compared with upstream, only:
 
-1. `pkgrel=1` -> `pkgrel=1.101` (kernel release string becomes `7.2.15-1.101-omarchy`).
+1. `pkgrel=2` -> `pkgrel=2.101` (kernel release string becomes `7.3.11-2.101-omarchy`).
+   1:7.3.11-2.101 is the rebase onto 1:7.3.11-2: 0481 dropped (both backports are in mainline 7.3);
+   0482, 0810, 9902 and 9908 ported to 7.3's split of `amdgpu_dm.c` (DMUB HPD handling now in
+   `amdgpu_dm_irq.c`, `panel_power_savings` in `amdgpu_dm_backlight.c`); 0568 and 9909 refitted to
+   the device table, where 7.3 added an I2C entry for the same N-Key keyboard (left unchanged:
+   the G16's keyboard is the USB one); 9903 lost its `dev->regbase = NULL` hunk (7.3 does it) and
+   9907 its debugfs hunk was refitted; the NVIDIA modules left the recipe (above).
    History: 9.1 added 0568 and 9900; 9.2 added 0569 and 0807; 9.3 added 0481;
    9.4 added 0773; 9.5 added 0482; 9.101 is 9.5 moved into the RC channel's
    range (.101 and up, so no file shares a name with Quattro's; #201); 9.102 added 0810; 9.103 added 0808;
@@ -48,13 +57,11 @@ Compared with upstream, only:
    (backport from linux-next; see "0569" below).
 4. New patch `0807-platform-x86-asus-armoury-ga605km-power-limits.patch`
    after the last `080x` patch (upstream's `0808-...` on 7.2.15; GA605KM power-limits entry; see "0807" below).
-5. New patch `0481-drm-amd-display-power-backports.patch` after the last `04xx` patch
-   (upstream's `0481-amd-display-dcn31-compbuf-wait.patch` on 7.2.15; two amdgpu display backports,
-   CACP default off; see "0481" below).
+5. (0481, the display power backports, dropped on 7.3.11: in mainline 7.3.)
 6. New patch `0773-gpiolib-acpi-ignore-wake-on-gpio16-asus-ga605km.patch` after
    the last `077x` patch (upstream's `0777-...` on 7.2.15) (GA605KM: ignore GPIO 16 wakeups; see "0773" below).
 7. New patch `0482-drm-amd-display-replay-dmub-hpd-skipped-in-suspend.patch` after
-   `0481-...` (USB4 dock monitors after a replug in suspend; see "0482" below).
+   the last `04xx` patch (USB4 dock monitors after a replug in suspend; see "0482" below).
 8. New patch `0808-platform-x86-asus-wmi-restore-thermal-policy-after-hibernation.patch`
    after `0807-...` (asus-wmi writes its thermal policy and enabled fan curves
    back after hibernation; see "0808" below).
@@ -416,6 +423,8 @@ successful `makepkg --nobuild` proves all patches apply cleanly. On 7.2.8 all
 offsets (checked for 9.3 on 2026-10-18, after the rebase onto the DELTA layout). The two files touched by 0569 and
 0807 were also compiled with `W=1` in the patched tree (no warnings). On 7.2.15-1.101 (2026-11-03) every
 patch applies at fuzz 0 in `bin/rebase-recipe --verify`; 0481, 0568 and 9909 were regenerated for it.
+On 1:7.3.11-2.101 (2026-12-29) every patch applies at fuzz 0 in `bin/rebase-recipe --verify`;
+0482, 0568, 0810, 9902, 9903, 9907, 9908 and 9909 were regenerated for it.
 
 ## Rebasing on a new upstream version
 
@@ -425,9 +434,8 @@ reproduces steps 1-5 below, taking the checksums of upstream's files from upstre
 PKGBUILD and hashing only our own patches. The manual steps:
 
 1. Copy upstream's `pkgbuilds/linux-omarchy/` over this directory (keep this
-   NOTES.md, the g16-test kit, our patches: 0481, 0482, 0568, 0569, 0570, 0773, 0807, 0808, 0809, 0810, 9901, 9902, 9903, 9904, 9905, 9906, 9907, 9908, 9909, 9910, and the nvidia-000N-*.diff copies with
-   pkgbuild-nvidia-patches.diff).
-2. Add them back to `source=()`: 0481 after the last `04xx` patch, 0482 after our 0481, 0568, 0569 and 0570 after the
+   NOTES.md, the g16-test kit, our patches: 0482, 0568, 0569, 0570, 0773, 0807, 0808, 0809, 0810, 9901, 9902, 9903, 9904, 9905, 9906, 9907, 9908, 9909, 9910).
+2. Add them back to `source=()`: 0482 after the last `04xx` patch, 0568, 0569 and 0570 after the
    last `056x`/`057x` patch, 0773 after the last `077x` patch, 0807, 0808, 0809 and 0810 after the last `080x` patch
    (upstream reuses some of these numbers; `DELTA`'s globs place ours after upstream's),
    9901, then 9902, 9903, 9904, 9905, 9906, 9907, 9908, 9909 and 9910, last.
@@ -878,40 +886,12 @@ Test: the g16-test kit's `0810` check puts a kprobe on `dmub_cacp_set_level`,
 writes 1, and expects the probe to fire within 3 s (then writes 0 back). A check
 that cannot run is a FAIL: the merge gate is this check passing.
 
-## 0481: display power backports (dev build, default off)
-
-`0481-drm-amd-display-power-backports.patch` combines two amdgpu display
-backports for the GA605's OLED eDP. It sits after the last upstream `04xx` patch
-(upstream's own `0481-amd-display-dcn31-compbuf-wait.patch` on 7.2.15) and applies at
-fuzz 0 with every later patch.
-
-A third part, disable self-refresh on tearing flips (upstream 2e54a92e0136), is
-in 7.2.11 stable (`04ee82fec489`) and so in the 7.2.15 base; it was dropped from
-the patch in the 7.2.15-1.101 rebase.
-
-1. Tear down a dangling pipe on boot to fix s0i3 (mainline 98e08a815ef6).
-2. CACP for OLED eDP, hand-ported from 7b0cc3085216. It adds
-   `/sys/class/drm/card*-eDP-1/amdgpu/panel_power_savings` (0-4), which boots
-   at 0 (off). Nothing in this repo changes that level: no kernel command line,
-   no udev rule, and none of our Omarchy patches. power-profiles-daemon lists an
-   `amdgpu_panel_power` action, but on the G16 it left the level at 0 on battery
-   and in power-saver (#46). Level testing is done by hand on the laptop.
-
-Status: booted on the G16 (7.2.8-9.3, PR #8 test, 2026-10-20). Not for
-upstream submission. A staging-only fix (ISM flush before releasing the stream) was offered as an
-optional fourth patch and is not carried.
-
-Test (on the G16, after booting this kernel):
-```bash
-cat /sys/class/drm/card*-eDP-1/amdgpu/panel_power_savings   # expect 0
-# s0i3: suspend, resume, then check the residency counter grew
-sudo cat /sys/kernel/debug/amd_pmc/s0ix_stats
-```
-
 ## 0482: amdgpu replays DMUB HPDs skipped during resume (#205)
 
 **What.** `0482-drm-amd-display-replay-dmub-hpd-skipped-in-suspend.patch`, after
-0481 (no later patch touches `amdgpu_dm.c`/`.h`). `dmub_hpd_callback()` still
+the last upstream `04xx` patch. Since 7.3 `dmub_hpd_callback()` and the replay work live in
+`amdgpu_dm_irq.c`, the `.complete` callback and the work's setup in `amdgpu_dm.c`.
+`dmub_hpd_callback()` still
 skips a DMUB HPD that arrives while `adev->in_suspend` is set, but now records
 its link in `dm->hpd_skipped_in_suspend`. A new DM `.complete` callback (it runs
 after `amdgpu_device_resume()` has cleared `in_suspend`) queues
