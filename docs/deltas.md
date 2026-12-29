@@ -1725,8 +1725,12 @@ omacom/omarchy#13782 offering it as an alternative. Not opened; a human decides.
   (2-12% of a core with nothing installed). It now rescans only when the app list really changes
   (a key of id, NoDisplay, icon and name per entry). Upstream's commit, taken as is; its test, a
   source-text check, is left out since 4.5.0rc2, which dropped such tests (omacom/omarchy#16334).
-- **Test:** save a dotfile in the home directory: no rescan; install an app: it and its icon
-  appear.
+  On 4.6.3 upstream's desktop-entry scan also reads each entry's dock click mode
+  (`X-Omarchy-Dock-Click`), which the key can't see, so an unchanged key still reruns that scan
+  (not the icon index), at most once per 5 s.
+- **Test:** save a dotfile in the home directory: no icon rescan, and at most one desktop-entry
+  scan per 5 s; install an app: it and its icon appear; change only an app's
+  `X-Omarchy-Dock-Click`: within 5 s a dock click follows it.
 - **Upstream: open.** omacom/omarchy#14992 "Rescan the app library only when the app list changes"
   (another contributor's PR; its commit `00697bf8c3`). The once-on-open rescan (the first-install
   race) is still there. A possible follow-up, not written or submitted: on open, compare the
