@@ -63,12 +63,10 @@ An upstream state that changes is updated here, with the date it was checked.
 | [NVPCF defer (+refcount fix)](#nvidia-0002-nvpcf-defer) | nvidia-open-dkms | 0002 | both | open |
 | [nvkms semaphore leak](#nvidia-0003-semaphore-leak) | nvidia-open-dkms | 0003 | both | open |
 | [HDMI with no EDID is disconnected](#nvidia-0004-hdmi-no-edid) | nvidia-open-dkms | 0004 | RC only | not submitted |
-| [reconnect render offset](#hyprland-reconnect-render-offset) | hyprland | `reconnect-render-offset.patch` | both | merged-unreleased |
+| [reconnect render offset](#hyprland-reconnect-render-offset) | hyprland | `reconnect-render-offset.patch` | both | merged-released (0.57), kept until the G16 test |
 | [wl_keyboard.leave before the seat loses its keyboard](#hyprland-seat-leave) | hyprland | `seat-leave-on-capability-loss.patch` | RC only | not submitted |
-| [late binds to removed outputs are inert](#hyprland-output-late-bind-inert) | hyprland | `output-late-bind-inert.patch` | both | merged-unreleased |
-| [removed wl_output globals are destroyed 5 s later](#hyprland-output-global-destroy-delay) | hyprland | `output-global-destroy-delay.patch` | both | not submitted |
+| [sandboxed clients can bind a removed wl_output global](#hyprland-output-defunct-global-unprivileged) | hyprland | `output-defunct-global-unprivileged.patch` | main (Quattro) | not submitted |
 | [XWayland no-focus window](#hyprland-xwayland-no-focus-window) | hyprland | `xwayland-no-focus-window.patch` | main (Quattro) | not submitted |
-| [lock surfaces on removed outputs are inert](#hyprland-session-lock-removed-output) | hyprland | `session-lock-removed-output.patch` | main (Quattro) | merged-released (0.57.1) |
 | [asusd profile/EPP hand-off](#omarchy-0001-asusd-hand-off) | omarchy | 0001 | both | open |
 | [USB-C power policy](#omarchy-0002-usbc-power) | omarchy | 0002 | both | open |
 | [power profiles: external owner](#omarchy-0003-external-owner) | omarchy | 0003 | both | open |
@@ -790,8 +788,9 @@ still unsigned, see [0001](#nvidia-0001-hibernate-power-off)). Not opened; a hum
 
 ## Hyprland: hyprland and hyprpm
 
-0.56.2-4.106 (Arch's PKGBUILD plus our patches; `recipes/hyprland/NOTES.md`), built on `main`
-for Quattro and promoted to RC. Once no patch is left, `bin/unpublish hyprland hyprpm` and delete the recipe.
+0.57.2-12.101 (Omarchy's own hyprland recipe, omacom/omarchy-pkgs `pkgbuilds/hyprland` as Omarchy
+built it for 0.57.2-12.1, plus our patches after Omarchy's; `recipes/hyprland/NOTES.md`), built on
+`main` for Quattro and promoted to RC. Once no patch is left, `bin/unpublish hyprland hyprpm` and delete the recipe.
 
 <a id="hyprland-reconnect-render-offset"></a>
 ### Reconnect render offset
@@ -805,15 +804,15 @@ for Quattro and promoted to RC. Once no patch is left, `bin/unpublish hyprland h
 - **Test:** open windows on a workspace on the HDMI monitor, unplug HDMI, wait a few seconds, plug
   it back in: the workspace comes back with its windows in place. Without the fix they render
   offset or off-screen until you switch workspaces.
-- **Upstream: merged-unreleased.** Fixed on `main` by
+- **Upstream: merged-released (0.57).** Fixed by
   [hyprwm/Hyprland#16140](https://github.com/hyprwm/Hyprland/pull/16140) (commit `e9e2f64c`,
-  "workspace: refactor workspace handling"), whose `activateWorkspace()` starts the same IN
-  animation. Related: hyprwm/Hyprland#15890 (`d8504461`) changed un-orphaning onto the fallback
-  output. Checked 2026-10-25: in no release yet; v0.56.2 is the latest, the fix is expected in
-  0.57. Our patch does not apply to `main`. `DELTA`'s `fixed-upstream` line flags the first
-  release with `e9e2f64c`; it never drops the patch by itself.
-- **Drop when:** we rebase onto an Arch Hyprland release with `e9e2f64c` (0.57 or later) **and** a
-  hardware test without the patch shows the bug is gone.
+  "workspace: refactor workspace handling"), in 0.57.2 (checked 2026-12-29): `onConnect()` no longer
+  calls `changeWorkspace()` itself, and the workspace lifecycle
+  (`LifecyclePolicyAdapter.cpp`, `finishLifecycleTransition()`) starts the same instant IN
+  animation. Related: hyprwm/Hyprland#15890 (`d8504461`). The patch still applies (offset only) and
+  only repeats that animation, so it stays until the hardware test below.
+- **Drop when:** an HDMI replug on the G16 with a build without the patch (0.57 or later) shows the
+  workspace back with its windows in place.
 - **Notes:** formerly tracked in issue #14.
 
 <a id="hyprland-seat-leave"></a>
@@ -856,8 +855,8 @@ for Quattro and promoted to RC. Once no patch is left, `bin/unpublish hyprland h
   RC 1.110): lock, close the lid to suspend, open it, type the password without clicking; three
   times. `WAYLAND_DEBUG=1` on the lock shows `wl_keyboard.leave` before
   `wl_seat.capabilities(0)`.
-- **Upstream: not submitted.** `updateCapabilities()` is unchanged on hyprwm/Hyprland `main`
-  (checked 2026-10-24). hyprwm/Hyprland#16178 reported the same symptom and was auto-closed
+- **Upstream: not submitted.** `updateCapabilities()` is unchanged in Hyprland 0.57.2 and Omarchy's
+  patches don't touch it (checked 2026-12-29; on `main` checked 2026-10-24). hyprwm/Hyprland#16178 reported the same symptom and was auto-closed
   (reports now go to Discussions). Discussion hyprwm/Hyprland#15963 (the first key after suspend is
   dropped, because `m_pressed` isn't cleared when keyboards are destroyed) is a different bug in
   the same path.
@@ -914,119 +913,30 @@ For a human to post as a hyprwm/Hyprland Discussion.
 > Tested on 0.56.2: leave arrives before `capabilities(0)`, and the window re-activates on every
 > re-add.
 
-<a id="hyprland-output-late-bind-inert"></a>
-### Late binds to removed outputs are inert
+<a id="hyprland-output-defunct-global-unprivileged"></a>
+### Sandboxed clients can bind a removed wl_output global
 
-- **Component:** `hyprland`/`hyprpm`, `output-late-bind-inert.patch`
-  (`src/protocols/core/Output.{cpp,hpp}`). Both channels from 0.56.2-4.104 (#422).
-- **Fixes:** a bind to a removed wl_output, or to one whose monitor has no backend output any more,
-  got a live resource: state events for a monitor that is gone, `outputBound` emitted, and (with
-  the monitor already freed) no release or destroy handler, so it never drained. Now it gets an
-  inert resource that drains on release or disconnect. It is the half of the flicker fix that
-  makes the delayed destroy below safe; on its own it does not stop the disconnects.
-- **Test:** the flicker reproducer under
-  [the delayed destroy](#hyprland-output-global-destroy-delay) exercises it: the delayed clients
-  bind outputs that are already removed, and none of them dies or leaks.
-- **Upstream: merged-unreleased.** Hyprland `main` `c7932c6efc69` ("core/output: install cleanup
-  handlers for inert resources") and `5b6b75ac5fa3` ("core/output: make late bindings to removed
-  outputs inert"), both 2026-10-21; backported as upstream wrote them, `src/` only (their
-  `tests/protocols/Output.cpp` needs main's test harness), with the removed warning spelled
-  `Log::logger->log` as in 0.56.2. Checked 2026-11-10: in no release; v0.56.2 is the latest.
-  `DELTA`'s `fixed-upstream` line flags the first release with `5b6b75ac5`.
-- **Drop when:** we rebase onto an Arch Hyprland release that contains both commits.
-
-<a id="hyprland-output-global-destroy-delay"></a>
-### Removed wl_output globals are destroyed 5 s later, not at once
-
-- **Component:** `hyprland`/`hyprpm`, `output-global-destroy-delay.patch`
-  (`src/protocols/core/Output.{cpp,hpp}`, `src/managers/ProtocolManager.cpp`). Both channels from
-  0.56.2-4.104 (#422). Ours: upstream has no fix.
-- **Fixes:** on the G16, resuming from hibernate with HDMI plugged in while asleep, the HDMI
-  connector came up, went away and came back within two seconds, and at that moment nearly every
-  Wayland client was disconnected with `wl_registry#2: error 0: global wl_output (75) is
-  unavailable`: Xwayland (not restarted), the shell, xdg-desktop-portal-gtk, fcitx5, Chrome, Slack
-  and an Electron app. Only a new session recovered. libwayland 1.26 posts that fatal error for a
-  bind to a global that has been `wl_global_destroy`ed; a global that was only
-  `wl_global_remove`d can still be bound, which is why a removed global is meant to be destroyed
-  later, once clients have seen the removal (wlroots waits 5 s, `wlr_global_destroy_safe`).
-  Hyprland 0.56.2 destroyed it at once in two places: `retireOutputGlobal()`
-  (`ProtocolManager.cpp`, a monitor with the same name added again) dropped a removed output with
-  no bound resources, and `CWLOutputProtocol::destroyResource()` dropped a removed output as soon
-  as its last resource was released. On a flicker every client has a bind in flight for the newly
-  announced output, hence the mass disconnect.
-  The patch: `remove()` records when the global was removed and arms a timer; `canDestroy()` is
-  true only 5 s after the removal with no resource bound. `retireOutputGlobal()` keeps a retired
-  output in `defunctOutputs` until then, `destroyResource()` destroys only then, and the timer's
-  `PROTO::sweepDefunctOutputs()` drops whatever has become destroyable from `defunctOutputs` and
-  `outputs` (a removed output that is never re-added now goes too, as in wlroots).
-  `isGlobalPrivileged()` also looks in `defunctOutputs`, so a sandboxed (security-context)
-  client's bind to a retired output isn't filtered into the same fatal error. Binds in the 5 s
-  window get an inert resource ([the backport above](#hyprland-output-late-bind-inert)).
-- **Evidence (headless, on the build host):** Hyprland nested in a private headless mutter
-  (render node only, its own HOME and runtime dir), ten clients that bind every announced
-  wl_output and release it on `global_remove` (four bind at once, six after 1 ms to 200 ms, as a
-  busy client would), and 60 rounds of `hyprctl output create headless FLICK`, 0-90 ms,
-  `hyprctl output remove FLICK`, 0-40 ms:
-  - stock 0.56.2-4: 4 of the 10 clients die, each with `wl_registry#2: error 0: global wl_output
-    (80) is unavailable`, the error Xwayland logged on the G16 (the delayed binders die; the
-    immediate ones survive);
-  - patched 0.56.2-4.104 (the chroot build): 0 of 10 die, in three runs of 60 rounds;
-  - lifecycle, patched: a client that binds FLICK's name 0 s, 1 s and 4 s after its removal
-    stays connected; at 6.5 s it gets "is unavailable", so the global is destroyed after the
-    delay, not leaked. After the loop, `PROTO::outputs` holds only the live output and
-    `PROTO::defunctOutputs` is empty (gdb with the debug package).
-- **Test (G16):** hibernate, plug HDMI in while it is asleep, resume: no client is disconnected
-  (`journalctl --user -b | grep -c 'is unavailable'` stays 0, Xwayland, the shell and Chrome keep
-  running). The passive HDMI recorder (`bin/g16-hdmi watch`, #158) shows whether the connector
-  flickered on that resume.
-- **Upstream: not submitted.** Hyprland `main` still destroys retired output globals at once
-  (checked 2026-11-10). Related: hyprwm/Hyprland#15351 (bound resources kept on a same-name
-  replace, the `defunctOutputs` this builds on) and `5b6b75ac5` / `c7932c6ef` (inert late binds),
-  neither of which delays the destroy.
-- **Drop when:** a Hyprland release delays destroying a removed wl_output global, and the
-  reproducer above shows no client dying without this patch.
-
-#### Upstream report draft
-
-For a human to post as a hyprwm/Hyprland Discussion (or as a pull request with the patch).
-
-> **Title:** Monitor flicker disconnects every client: removed wl_output globals are
-> wl_global_destroy'd immediately ("global wl_output (N) is unavailable")
->
-> When a monitor disappears and comes back quickly (an HDMI connector that flickers on resume, a
-> power blip on an external screen), nearly every Wayland client is disconnected at once with
-> `wl_registry#2: error 0: global wl_output (N) is unavailable`: Xwayland, the bar, portals,
-> input methods, browsers. Hyprland keeps running but the session is unusable.
->
-> libwayland's `registry_bind` posts that fatal error when the bound name is no longer in the
-> display's global list, i.e. after `wl_global_destroy`. A global that was only
-> `wl_global_remove`d is still bindable, which is why the removal should be followed by the
-> destroy some time later, once clients have seen `wl_registry.global_remove` (wlroots:
-> `wlr_global_destroy_safe`, 5 s). Hyprland destroys removed output globals immediately:
->
-> - `retireOutputGlobal()` (`src/managers/ProtocolManager.cpp`), when a monitor with the same
->   name is added again, drops the last reference to the old protocol object if no resource is
->   bound yet, so `~IWaylandProtocol` runs `wl_global_destroy` straight away;
-> - `CWLOutputProtocol::destroyResource()` does the same once the last resource of a defunct
->   output is released.
->
-> Every client that has received `wl_registry.global` for that output and has a `bind` in flight
-> then gets the fatal error. On a flicker that is every client, because they all bind each new
-> wl_output as soon as it is announced. The inert late binds on main (`5b6b75ac5`, `c7932c6ef`)
-> handle binds to a removed but still-alive global; they don't stop the immediate destroy.
->
-> Reproducer: a nested Hyprland, a few clients that bind every announced wl_output (some after a
-> short delay, as a busy client would) and release it on `global_remove`, and a loop of
-> `hyprctl output create headless FLICK; hyprctl output remove FLICK` with 0-90 ms between the
-> calls. On 0.56.2, 60 rounds kill 4 of 10 clients with "is unavailable"; with the change below,
-> none in 180 rounds.
->
-> Suggested fix: record the removal time in `CWLOutputProtocol::remove()` and arm a timer;
-> destroy a removed output (drop it from `PROTO::outputs` / `PROTO::defunctOutputs`) only once
-> 5 s have passed and no resource is bound, from `retireOutputGlobal()`, `destroyResource()` and
-> the timer alike. `isGlobalPrivileged()` should also accept globals in `defunctOutputs`, or a
-> sandboxed client's late bind is filtered into the same error. A patch against 0.56.2 is
-> available.
+- **Component:** `hyprland`/`hyprpm`, `output-defunct-global-unprivileged.patch`
+  (`src/managers/ProtocolManager.cpp`, `CProtocolManager::isGlobalPrivileged`). `main` from
+  0.57.2-12.101. Ours: what is left of the earlier `output-global-destroy-delay.patch` (#422), whose
+  delayed destroy Omarchy now carries as `wl-output-global-grace.patch` ([Dropped](#dropped)).
+- **Fixes:** on the G16, an HDMI connector that comes up, goes away and comes back within two
+  seconds on resume disconnected nearly every Wayland client with `global wl_output (N) is
+  unavailable`. Omarchy's grace patch keeps a removed wl_output global bindable for 5 s, as wlroots
+  does, but `isGlobalPrivileged()` only looks at the live `PROTO::outputs`: for a sandboxed
+  (security-context, e.g. Flatpak) client the retired global, now in `PROTO::defunctOutputs`, is
+  filtered as privileged and its in-flight bind still fails the same way. The patch looks in
+  `defunctOutputs` too, as our earlier patch did.
+- **Test:** the flicker reproducer from #422 (Hyprland nested in a private headless mutter, clients
+  that bind every announced wl_output, 60 rounds of `hyprctl output create headless FLICK` /
+  `hyprctl output remove FLICK`) with the clients run through a security context
+  (`wp_security_context_v1`): none of them is disconnected. On the G16: hibernate, plug HDMI in while
+  it is asleep, resume: `journalctl --user -b | grep -c 'is unavailable'` stays 0.
+- **Upstream: not submitted.** Hyprland 0.57.2 destroys retired output globals at once; Omarchy's
+  `wl-output-global-grace.patch` is "not yet upstream" either, and doesn't cover sandboxed clients
+  (checked 2026-12-29).
+- **Drop when:** Hyprland or Omarchy's recipe gives sandboxed clients the same grace period, or drops
+  the grace period (then this patch has nothing to build on).
 
 <a id="hyprland-xwayland-no-focus-window"></a>
 ### XWayland no-focus window
@@ -1057,7 +967,7 @@ For a human to post as a hyprwm/Hyprland Discussion (or as a pull request with t
     (the no-focus window never becomes a client).
 - **Test (G16, #424):** WoW with "Sound in Background" off, SUPER+arrow to a window on the other
   monitor: the sound stops, and comes back on SUPER+arrow back to WoW.
-- **Upstream: not submitted.** Not fixed on hyprwm/Hyprland `main` (checked 2026-11-10:
+- **Upstream: not submitted.** Not fixed in Hyprland 0.57.2 (checked 2026-12-29; on `main` 2026-11-10:
   `activateSurface` still sets `XCB_WINDOW_NONE`); no Hyprland PR or issue. The same change landed
   in wlroots (MR 5076, "xwayland: Activate the X root window when a Wayland window is activated",
   merged 2025-06-12), KWin (MR 7664, merged 2025-06-12) and Weston (MR 1761, merged 2025-05-23).
@@ -1090,48 +1000,6 @@ For a human to post to hyprwm/Hyprland (a pull request with the patch, or a Disc
 > `createWMWindow()`, `isWMWindow()` lists it, and `activateSurface()`/`focusWindow(nullptr)` use
 > it instead of `XCB_WINDOW_NONE`, also when focus goes to no window at all. Related reports:
 > ValveSoftware/Proton#8676, ValveSoftware/Proton#10274.
-
-<a id="hyprland-session-lock-removed-output"></a>
-### Lock surfaces asked for on removed outputs are inert
-
-- **Component:** `hyprland`/`hyprpm`, `session-lock-removed-output.patch`
-  (`src/protocols/SessionLock.cpp`: `CSessionLockProtocol::onGetLockSurface` and the
-  `CSessionLockSurface` constructor). 0.56.2-4.106 on `main`. Work issue #131.
-- **Fixes:** while the session is locked, an output vanishes and comes back (an HDMI monitor
-  plugged in during hibernate, a connector flickering on resume). The Omarchy shell (Quickshell)
-  asks for a lock surface on a `wl_output` whose monitor is already gone. 0.56.2 logged
-  "monitor is gone for output resource" and returned without creating the
-  `ext_session_lock_surface_v1` object, so the shell's later `destroy` of that id was an
-  "invalid object" protocol error: Hyprland disconnected the shell ("The Wayland connection
-  experienced a fatal error: Invalid argument", "error in client communication") and both screens
-  stayed on Hyprland's "lockscreen app died" screen (on the G16, 2026-11-10, 0.56.2-4.105). The
-  patch creates the object anyway with only its destroy handlers: no configure, no
-  `newLockSurface`, so nothing is drawn for the missing output and the client can destroy it.
-  Recovery of the stranded lock afterwards is [0024](#omarchy-0024-stranded-lock)'s job; this
-  removes the disconnect itself.
-- **Evidence (headless, on the build host):** Hyprland nested in a private headless mutter
-  (render node only, its own HOME, runtime dir and D-Bus session, no audio), one Hyprland headless
-  output (`hyprctl output create headless`), a minimal Quickshell config holding the lock
-  (`WlSessionLock` with one `WlSessionLockSurface`). Each cycle adds a headless output and removes
-  it 50 ms later, then waits 0.5 s; 5 runs of 30 cycles per build:
-  - stock 0.56.2-4.105: the lock client was disconnected on the first cycle in 5 of 5 runs
-    (Hyprland logs "monitor is gone for output resource" for the new lock surface, then "error in
-    client communication"; Quickshell: `invalid object 45`, "fatal error: Invalid argument");
-  - patched 0.56.2-4.106: the lock client survived all 30 cycles in 5 of 5 runs (150 lock
-    surfaces on removed outputs, each inert, so the client's destroy is no error). With
-    the output kept for 2 s, lock surfaces on live outputs are still created and configured.
-- **Test (G16, #131):** with HDMI attached, lock, hibernate, unplug or plug HDMI while off, resume:
-  the shell keeps running (no "relaunching" in `journalctl --user -b`) and the lock screen shows on
-  every monitor.
-- **Upstream: merged-released.** hyprwm/Hyprland#16784 ("protocols/session-lock: fix removed output
-  causing a protocol error", refs hyprwm/Hyprland#16679), merged on `main` 2026-11-02 as
-  `8b6f4329af2e` and released in 0.57.1 (2026-11-03) as release-branch commit `518be87efbc5`.
-  Backported `src/` only: its test extends `tests/protocols/Output.cpp`, which 0.56.2's test tree
-  doesn't have. Omarchy closed omacom/omarchy#11084 as fixed by it for Omarchy 4.6.0 (2026-11-07);
-  related: omacom/omarchy#12208, omacom/omarchy#9156. `DELTA`'s `fixed-upstream` lines flag the
-  first release with either commit.
-- **Drop when:** we rebase onto an Arch Hyprland release that contains `8b6f4329` or `518be87e`
-  (0.57.1 or later).
 
 ## Omarchy: omarchy and omarchy-settings
 
@@ -2590,6 +2458,9 @@ Work still in issues, not in any recipe on `main` today:
 
 | change | was | dropped in | why |
 |---|---|---|---|
+| hyprland `output-late-bind-inert.patch`, late binds to removed outputs are inert (#422) | hyprland, both channels | hyprland 0.57.2-12.101 | backport of Hyprland `c7932c6ef` + `5b6b75ac5`, both in 0.57.2 (the patch reverse-applies there) |
+| hyprland `output-global-destroy-delay.patch`, removed wl_output globals destroyed 5 s later (#422) | hyprland, both channels | hyprland 0.57.2-12.101 | Omarchy's hyprland recipe carries the same fix as `wl-output-global-grace.patch` (5 s, as wlroots; omacom/omarchy-pkgs `pkgbuilds/hyprland`), taken over ours; the sandboxed-client part it lacks stays as [output-defunct-global-unprivileged](#hyprland-output-defunct-global-unprivileged) |
+| hyprland `session-lock-removed-output.patch`, lock surfaces on removed outputs are inert (#131) | hyprland, main (Quattro) | hyprland 0.57.2-12.101 | hyprwm/Hyprland#16784 (`8b6f4329` on `main`, `518be87e` on the release branch) is in 0.57.1, so in 0.57.2 |
 | 9900, EXPERIMENTAL Zen 5c-first soft park (five default-off scheduler knobs: amd_hfi ranking, soft wakeup preference, workload-class steering, SMT packing, NOHZ idle balancer) | linux-omarchy, both channels, ours-only | RC linux-omarchy 7.2.8-9.112; Quattro keeps its frozen build until it picks up the trunk | the battery A/B (#10, 2026-10-27, console only on the G16) found no win at idle: ranking efficiency or inverted, wake_preferred all and wake_pack each within 0.03 W of stock, all three together 0.14 W worse; RAPL package power is only 0.36-0.43 W at idle, so the cores have almost nothing left to save. The light-load half was not run; the CPU-setting A/B (#328) found nothing under light load either |
 | 0028, the lock takes typing after an NVIDIA VT switch (#302, #393) | omarchy RC | RC 4.5.0-3.101 | upstream's omacom/omarchy#17277 (`00e4a1223` on `v4-5-0`) is in v4.5.0, the release this build is based on. It made `LockView.qml` give the password field its focus back after a VT switch and the first blank countdown after a resume 15 s; Hyprland's [seat-leave](#hyprland-seat-leave) patch stays for other Qt windows |
 | 0014-0015, webcam menu guard from udev | omarchy, both channels | RC 4.5.0-3.101; Quattro with its move to the 4.5 recipes (#411) | upstream's omacom/omarchy#15910 (`7388fe251` on `v4-5-0`, merged on `quattro` as `2afe8589`) is in v4.5.0, with the same `bin/omarchy-hw-webcam` RC's patches made (Quattro's older 0015, `6c7d7001` alone, lacked #15910's v4l2loopback fix). Measured on the G16 at `6c7d7001`: 125 ms per call with the camera awake about 2.6 s, against about 5.5 ms with it left suspended. Formerly issue #30 |

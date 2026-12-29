@@ -38,7 +38,7 @@ index 5cf5c7e..ae8f9ff 100644
      if ((surf == m_focusedSurface && activate) || (surf && surf->m_overrideRedirect))
          return;
  
--    if (!surf || (!activate && Desktop::focusState()->window() && !Desktop::focusState()->window()->m_isX11)) {
+-    if (!surf || (!activate && Desktop::focusState()->window() && !Desktop::focusState()->window()->backend().isX11())) {
 -        setActiveWindow(XCB_WINDOW_NONE);
 +    // When focus leaves X11 for a Wayland window, or for no window at all, name the
 +    // no-focus window as the active window and give it the X input focus, instead of None.
@@ -46,7 +46,7 @@ index 5cf5c7e..ae8f9ff 100644
 +    // mid-switch), so they keep the deactivated window in the foreground. This follows
 +    // wlroots, KWin and Weston, which all made the same change.
 +    const auto FOCUSED = Desktop::focusState()->window();
-+    if (!surf || (!activate && (!FOCUSED || !FOCUSED->m_isX11))) {
++    if (!surf || (!activate && (!FOCUSED || !FOCUSED->backend().isX11()))) {
 +        setActiveWindow(m_noFocusWindow);
          focusWindow(nullptr);
      } else {

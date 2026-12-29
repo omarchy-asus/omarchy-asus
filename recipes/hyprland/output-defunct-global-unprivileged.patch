@@ -1,0 +1,28 @@
+Let a sandboxed client bind a removed wl_output global during its grace period.
+
+Omarchy's wl-output-global-grace.patch keeps a removed wl_output global alive for 5 s, so a
+client with a bind in flight is not disconnected with "global wl_output (N) is unavailable".
+isGlobalPrivileged() only looks at the live PROTO::outputs, though, so for a sandboxed
+(security-context, e.g. Flatpak) client the retired global, now in PROTO::defunctOutputs, is
+filtered as privileged and its in-flight bind still fails the same way. Look in
+defunctOutputs too.
+
+The rest of our earlier output-global-destroy-delay.patch is covered by Omarchy's patch.
+diff --git i/src/managers/ProtocolManager.cpp w/src/managers/ProtocolManager.cpp
+index fe15539..a264439 100644
+--- i/src/managers/ProtocolManager.cpp
++++ w/src/managers/ProtocolManager.cpp
+@@ -358,6 +358,13 @@ bool CProtocolManager::isGlobalPrivileged(const wl_global* global) {
+             return false;
+     }
+ 
++    // a removed output global stays bindable through its grace period (wl-output-global-grace.patch);
++    // a sandboxed client's bind to it must not be filtered into "global wl_output (N) is unavailable"
++    for (auto const& v : PROTO::defunctOutputs) {
++        if (global == v->getGlobal())
++            return false;
++    }
++
+     // this is a static whitelist of allowed protocols,
+     // outputs are dynamic so we checked them above
+     // clang-format off
