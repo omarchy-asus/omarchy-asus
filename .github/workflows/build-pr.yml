@@ -301,6 +301,20 @@ jobs:
             "$BUILDER_IMAGE" /repo/ci/build-recipe --channel "$CHANNEL" linux-omarchy
           ls -l "$DIR/out"
           { echo "### linux-omarchy"; echo; echo '```'; ls -l "$DIR/out"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      # An artifact file name can't hold a colon, and the kernel has an epoch
+      # (linux-omarchy-1:7.3.11-...): spell it %3A for the upload. Every reader
+      # takes the package's name and version from its .PKGINFO, not the file name,
+      # and its <name>-[0-9]* globs still match; a reused build is already renamed.
+      - name: Rename epoch packages for the upload
+        env:
+          OUT: ${{ steps.disk.outputs.dir || format('{0}/omarchy-asus-build', runner.temp) }}/out
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          for f in "$OUT"/*:*.pkg.tar.zst; do
+            b=${f##*/}
+            mv -v -- "$f" "$OUT/${b//:/%3A}"
+          done
       # ~260 MB (kernel + headers); kept a week, so the next push to a kernel
       # PR within that time reuses it instead of building for 2.5 hours (a
       # reuse uploads it again, which restarts the week).
@@ -332,6 +346,8 @@ jobs:
           echo "dir=$ROOT/modout" >> "$GITHUB_OUTPUT"
           docker run --rm -v "$PWD:/repo:ro" -v "$ROOT/out:/kpkgs:ro" -v "$ROOT/modout:/out" \
             "$BUILDER_IMAGE" /repo/ci/build-recipe --channel "$CHANNEL" --with "/kpkgs/${headers[0]}" linux-omarchy-modules
+          # The epoch's colon can't go in an artifact file name (as for the kernel above).
+          for f in "$ROOT"/modout/*:*.pkg.tar.zst; do b=${f##*/}; mv -v -- "$f" "$ROOT/modout/${b//:/%3A}"; done
           ls -l "$ROOT/modout"
           { echo "### linux-omarchy-modules"; echo; echo '```'; ls -l "$ROOT/modout"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       # Named apart from pkgs-linux-omarchy-*, which nvidia-compat fetches.
