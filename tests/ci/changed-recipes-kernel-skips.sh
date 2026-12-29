@@ -5,6 +5,7 @@
 #   2. a patch or the PKGBUILD: kernel=true
 #   3. a file named g16-test at the recipe root still counts
 #   4. any change to another recipe builds it, its g16-test/ included
+#   5. linux-omarchy-modules builds with the kernel, in its job, never in the matrix
 # Usage: tests/ci/changed-recipes-kernel-skips.sh [keep]
 set -u
 W=$(cd "$(dirname "$0")/../.." && pwd)
@@ -17,7 +18,8 @@ check() {
 }
 
 R=$S/repo K=$S/repo/recipes/linux-omarchy
-mkdir -p "$R/ci" "$K/g16-test" "$K/tests" "$R/recipes/d/g16-test"
+mkdir -p "$R/ci" "$K/g16-test" "$K/tests" "$R/recipes/d/g16-test" "$R/recipes/linux-omarchy-modules"
+printf 'pkgbase=linux-omarchy-modules\n' >"$R/recipes/linux-omarchy-modules/PKGBUILD"
 cp "$W/ci/changed-recipes" "$R/ci/"
 printf 'pkgname=linux-omarchy\n' >"$K/PKGBUILD"; printf 'patch\n' >"$K/0001-fix.patch"
 printf 'notes\n' >"$K/NOTES.md"; printf 'kit\n' >"$K/g16-test/test"; printf 't\n' >"$K/tests/a.sh"
@@ -50,6 +52,18 @@ check "root g16-test file: kernel=true" grep -qx 'kernel=true' <<<"$(change reci
 
 echo "== 4. other recipes build on any change"
 check "d/g16-test/: d builds" grep -qx 'recipes=\["d"\]' <<<"$(change recipes/d/g16-test/x)"
+
+echo "== 5. the modules follow the kernel"
+p=$(change recipes/linux-omarchy/PKGBUILD)
+check "kernel change: modules=true" grep -qx 'modules=true' <<<"$p"
+p=$(change recipes/linux-omarchy-modules/PKGBUILD)
+check "modules change: modules=true" grep -qx 'modules=true' <<<"$p"
+check "modules change: kernel=true" grep -qx 'kernel=true' <<<"$p"
+check "modules change: not in the matrix" grep -qx 'recipes=\[\]' <<<"$p"
+p=$(change recipes/d/PKGBUILD)
+check "other recipe: modules=false" grep -qx 'modules=false' <<<"$p"
+p=$(change recipes/linux-omarchy/NOTES.md)
+check "kernel docs: modules=false" grep -qx 'modules=false' <<<"$p"
 
 ((fail)) && { echo "FAILED"; exit 1; }
 echo "all passed"

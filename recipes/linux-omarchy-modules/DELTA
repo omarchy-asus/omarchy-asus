@@ -1,0 +1,13 @@
+# How recipes/linux-omarchy-modules differs from upstream; bin/rebase-recipe re-applies it to
+# each new upstream release (see its --help for the format, NOTES.md for the why).
+# Upstream's prepare() applies every nvidia-*.patch in source=() to the NVIDIA module source,
+# so adding ours to source=() (after Omarchy's own) is the whole patch edit.
+# This recipe must stay at the same epoch:pkgver-pkgrel as recipes/linux-omarchy: its
+# packages are built against, and depend on, that exact kernel.
+upstream omarchy-pkgs pkgbuilds/linux-omarchy-modules
+mode overlay
+keep NOTES.md
+pkgbuild-patch pkgbuild-asus-kernel-pin.diff
+patch nvidia-0001-nvidia-skip-teardown-in-nv_pci_shutdown-while-hibernate-suspended.patch end -- omarchy-asus: our nvidia-open-dkms fixes, on the prebuilt NVIDIA modules ($_kernel-nvidia-open)
+patch nvidia-0002-nvidia-defer-NVPCF-notify-while-runtime-suspended.patch end
+patch nvidia-0004-nvidia-drm-report-HDMI-without-EDID-as-disconnected.patch end

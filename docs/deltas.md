@@ -42,7 +42,6 @@ An upstream state that changes is updated here, with the date it was checked.
 | [hid-asus Win-lock pass-through](#kernel-0568-winlock) | linux-omarchy | 0568 | both | open |
 | [i2c-designware RX FIFO threshold](#kernel-0569-i2c-designware) | linux-omarchy | 0569 | both | merged-unreleased |
 | [GL9767 SD reader runtime PM with the slot empty](#kernel-0570-gl9767-rpm) | linux-omarchy | 0570 | RC only | not submitted |
-| [amdgpu display power backports](#kernel-0481-amdgpu-display-power) | linux-omarchy | 0481 | both | merged-unreleased |
 | [amdgpu replays DMUB HPDs skipped in resume](#kernel-0482-dmub-hpd-replay) | linux-omarchy | 0482 | RC only | not submitted |
 | [gpiolib-acpi ignores GPIO 16 wakeups on the GA605KM](#kernel-0773-gpio16-wake) | linux-omarchy | 0773 | both | not submitted |
 | [asus-armoury GA605KM power limits](#kernel-0807-armoury-power-limits) | linux-omarchy | 0807 | both | not submitted |
@@ -61,14 +60,11 @@ An upstream state that changes is updated here, with the date it was checked.
 | [EXPERIMENTAL debugfs to send the SMU AllowZstates message](#kernel-9910-smu-allow-zstates) | linux-omarchy | 9910 | RC only | ours-only |
 | [hibernate power-off](#nvidia-0001-hibernate-power-off) | nvidia-open-dkms | 0001 | both | open |
 | [NVPCF defer (+refcount fix)](#nvidia-0002-nvpcf-defer) | nvidia-open-dkms | 0002 | both | open |
-| [nvkms semaphore leak](#nvidia-0003-semaphore-leak) | nvidia-open-dkms | 0003 | both | open |
-| [HDMI with no EDID is disconnected](#nvidia-0004-hdmi-no-edid) | nvidia-open-dkms | 0004 | RC only | not submitted |
-| [reconnect render offset](#hyprland-reconnect-render-offset) | hyprland | `reconnect-render-offset.patch` | both | merged-unreleased |
+| [HDMI with no EDID is disconnected](#nvidia-0004-hdmi-no-edid) | nvidia-open-dkms | 0004 | both | not submitted |
+| [reconnect render offset](#hyprland-reconnect-render-offset) | hyprland | `reconnect-render-offset.patch` | both | merged-released (0.57), kept until the G16 test |
 | [wl_keyboard.leave before the seat loses its keyboard](#hyprland-seat-leave) | hyprland | `seat-leave-on-capability-loss.patch` | RC only | not submitted |
-| [late binds to removed outputs are inert](#hyprland-output-late-bind-inert) | hyprland | `output-late-bind-inert.patch` | both | merged-unreleased |
-| [removed wl_output globals are destroyed 5 s later](#hyprland-output-global-destroy-delay) | hyprland | `output-global-destroy-delay.patch` | both | not submitted |
+| [sandboxed clients can bind a removed wl_output global](#hyprland-output-defunct-global-unprivileged) | hyprland | `output-defunct-global-unprivileged.patch` | main (Quattro) | not submitted |
 | [XWayland no-focus window](#hyprland-xwayland-no-focus-window) | hyprland | `xwayland-no-focus-window.patch` | main (Quattro) | not submitted |
-| [lock surfaces on removed outputs are inert](#hyprland-session-lock-removed-output) | hyprland | `session-lock-removed-output.patch` | main (Quattro) | merged-released (0.57.1) |
 | [asusd profile/EPP hand-off](#omarchy-0001-asusd-hand-off) | omarchy | 0001 | both | open |
 | [USB-C power policy](#omarchy-0002-usbc-power) | omarchy | 0002 | both | open |
 | [power profiles: external owner](#omarchy-0003-external-owner) | omarchy | 0003 | both | open |
@@ -76,10 +72,8 @@ An upstream state that changes is updated here, with the date it was checked.
 | [HDMI software cursor](#omarchy-0005-hdmi-cursor) | omarchy | 0005, 0019 | both | not submitted |
 | [hybrid video decode on the iGPU](#omarchy-0006-hybrid-video-decode) | omarchy | 0006-0008, 0020, 0023 | both | not submitted |
 | [ALC285 Master at 100%](#omarchy-0009-alc285-master) | omarchy | 0009 | both | not submitted |
-| [rtkit on x86_64](#omarchy-0010-rtkit) | omarchy | 0010-0011, 0022 | both | open |
 | [no NVIDIA early load in the initramfs](#omarchy-0012-initramfs) | omarchy | 0012-0013, 0021 | both | open |
 | [Tailscale panel](#omarchy-0016-tailscale) | omarchy | 0016 | both | open / merged-unreleased |
-| [clamshell state from logind events](#omarchy-0017-monitor-watch-logind) | omarchy | 0017 | both | not submitted |
 | [stranded lock recovered while voxtype runs](#omarchy-0024-stranded-lock) | omarchy | 0024, 0027 | both (0027 RC only) | open |
 | [G16 Control widget's dead link swapped for the plugin](#omarchy-0025-widget-link) | omarchy | 0025 | RC only | ours-only |
 | [the RTX stays asleep while apps start](#omarchy-0026-rtx-asleep-at-app-start) | omarchy | 0026 | RC only | not submitted |
@@ -110,7 +104,7 @@ we no longer carry.
 
 ## Kernel: linux-omarchy
 
-RC 7.2.15-1.101 (`main`), Quattro 7.2.8-9.4. The patch list is `recipes/linux-omarchy/DELTA`; the
+1:7.3.11-2.101 on `main` (Linux 7.3.11, Omarchy's 1:7.3.11-2). The patch list is `recipes/linux-omarchy/DELTA`; the
 why, the risks and the long test scripts are in `recipes/linux-omarchy/NOTES.md`. Our patches have
 no `.sig` (upstream's patch signatures use the Omarchy kernel maintainer's key); their checksums
 pin them. The G16 test kit (`recipes/linux-omarchy/g16-test/`) runs a check for each patch.
@@ -208,45 +202,6 @@ sent; a human decides. Add the `Assisted-by:` tag the kernel's rules on AI assis
 > true, and arms card-insert wakeup. Resume re-applies the vendor config-space settings and
 > rescans only when the wakeup found a card. A run of wakes with no card turns runtime suspend
 > off until the next card change, so a noisy card-detect line can't make it cycle.
-
-<a id="kernel-0481-amdgpu-display-power"></a>
-### amdgpu display power backports (0481)
-
-- **Component:** `linux-omarchy`, `0481-drm-amd-display-power-backports.patch`, after the last
-  upstream `04xx` patch (upstream's own `0481-amd-display-dcn31-compbuf-wait.patch` on 7.2.15). Both
-  channels, carried since 7.2.8-9.3 (#8, `62a3ea67`), booted on the G16 on 2026-10-20.
-- **Fixes:** amdgpu display changes for the G16's Radeon 860M and OLED eDP:
-  - self-refresh (PSR/Replay) off on tearing (async) flips (`2e54a92e0136`): carried up to RC
-    7.2.8-9.113; the 7.2.15 base has it from 7.2.11 stable (`04ee82fec489`), so RC 7.2.15-1.101
-    dropped this part (Quattro's 7.2.8 build still carries it);
-  - an orphaned pipe left by firmware is torn down on boot, so it no longer blocks s0i3 on
-    suspend (`98e08a815ef6`);
-  - CACP for the OLED eDP, hand-ported from `7b0cc3085216`: adds
-    `card*-eDP-1/amdgpu/panel_power_savings` (0-4). It boots at 0 and nothing in this repo
-    enables it (no cmdline, udev rule or ppd action).
-
-  An optional staging fix (`37230d7cb7`, flush ISM work before releasing the stream) is not
-  carried.
-- **Test:** `cat /sys/class/drm/card*-eDP-1/amdgpu/panel_power_savings` reads `0`;
-  `/sys/power/mem_sleep` lists `[s2idle]`, and after a suspend
-  `sudo cat /sys/kernel/debug/amd_pmc/s0ix_stats` shows s0i3 residency going up; a game or video
-  with tearing on shows no PSR flicker.
-- **Measurements (G16, 7.2.8-9.3, 2026-10-20, power-profiles-daemon owning the profile):**
-
-  | state | ppd profile | `card1-eDP-1/amdgpu/panel_power_savings` |
-  |---|---|---|
-  | battery | balanced | 0 |
-  | battery | power-saver (`omarchy-powerprofiles-set battery power-saver`, read after 4 s) | 0 |
-  | battery, back to balanced | balanced | 0 |
-
-  ppd's `amdgpu_panel_power` action left the level at 0, so CACP stays off. Not checked: AC in
-  power-saver, and whether a later ppd release turns the action on by default.
-- **Upstream: merged-unreleased.** Checked 2026-10-25: all three are in mainline 7.3
-  (`98e08a815ef6` and `7b0cc3085216` by 7.3-rc1, `2e54a92e0136` by rc7; `2e54a92e0136` is in 7.2.11
-  stable too). Nothing to submit.
-- **Drop when:** linux-omarchy rebases onto a 7.3 Omarchy kernel (the self-refresh part went at
-  7.2.15 on RC, as above).
-- **Notes:** formerly tracked in issue #46.
 
 <a id="kernel-0482-dmub-hpd-replay"></a>
 ### amdgpu replays DMUB HPDs skipped during resume (0482)
@@ -694,14 +649,19 @@ Add the `Assisted-by:` tag the kernel's rules on AI assistants ask for.
 
 ## NVIDIA: nvidia-open-dkms
 
-615.78.08: RC 1.102, Quattro 1.3. `recipes/nvidia-open-dkms/UPSTREAM_PRS` lists 0001-0003, so the
-daily check reports their pull requests' state. When no patch is left, unpublish the package.
+620.85.02-7.101, on Omarchy's own `nvidia-open-dkms` (omacom/omarchy-pkgs, which Omarchy's repo
+serves ahead of Arch's; up to 615.78.08 the recipe was Arch's `nvidia-utils` trimmed to the DKMS
+split), so Omarchy's own NVIDIA patches ship in ours too. `recipes/nvidia-open-dkms/UPSTREAM_PRS`
+lists 0001-0002, so the daily check reports their pull requests' state. When no patch is left,
+unpublish the package.
 
-Since linux-omarchy 7.2.15-4.102 the same four patches are also applied to the NVIDIA modules
-upstream now prebuilds in the kernel recipe (`linux-omarchy-nvidia-open`, which conflicts with
-`nvidia-open-dkms`), as `recipes/linux-omarchy/nvidia-000N-*.diff`. Refreshing or dropping a
-patch here does the same to its copy there, in the same pull request
-(`recipes/linux-omarchy/NOTES.md`, "NVIDIA fixes on the prebuilt modules").
+From linux-omarchy 7.2.15-4.102 the same patches were also applied to the NVIDIA modules
+upstream prebuilt in the kernel recipe (`linux-omarchy-nvidia-open`, which conflicts with
+`nvidia-open-dkms`). Upstream's 7.3.11 moved those modules into a recipe of their own
+(`linux-omarchy-modules`), so the kernel recipe carries no NVIDIA copies any more: our build of that
+recipe, `recipes/linux-omarchy-modules` (built against our headers, at the kernel's version),
+carries them as `nvidia-0001`, `nvidia-0002` and `nvidia-0004` (`recipes/linux-omarchy-modules/NOTES.md`).
+Refreshing or dropping a patch here does the same to its copy there, in the same pull request.
 
 <a id="nvidia-0001-hibernate-power-off"></a>
 ### Hibernate power-off (0001, NVIDIA/open-gpu-kernel-modules#1412)
@@ -713,7 +673,7 @@ patch here does the same to its copy there, in the same pull request
 - **Test:** `modinfo nvidia | grep ^version`; `systemctl hibernate` must fully power off (power LED
   off, fans stop) within seconds of the image being written; power on and resume into the session.
 - **Upstream: open.** [NVIDIA/open-gpu-kernel-modules#1412](https://github.com/NVIDIA/open-gpu-kernel-modules/pull/1412), not merged; the CLA is not signed yet.
-- **Drop when:** an NVIDIA release with #1412 (or an equivalent fix) reaches Arch's
+- **Drop when:** an NVIDIA release with #1412 (or an equivalent fix) reaches Omarchy's
   `nvidia-open-dkms`.
 - **Notes:** formerly tracked in issue #11.
 
@@ -732,30 +692,15 @@ patch here does the same to its copy there, in the same pull request
   plug-in causes on purpose, such as nvidia-powerd). Without the patch it flips to `active` on
   each change.
 - **Upstream: open.** [NVIDIA/open-gpu-kernel-modules#1299](https://github.com/NVIDIA/open-gpu-kernel-modules/pull/1299), not merged.
-- **Drop when:** an NVIDIA release with both #1299 commits reaches Arch.
+- **Drop when:** an NVIDIA release with both #1299 commits reaches Omarchy's `nvidia-open-dkms`.
 - **Notes:** formerly tracked in issue #12.
-
-<a id="nvidia-0003-semaphore-leak"></a>
-### nvkms semaphore leak (0003, NVIDIA/open-gpu-kernel-modules#1368)
-
-- **Component:** `nvidia-open-dkms`, patch 0003. Both channels, carried since 615.78.08-1.2 (#2).
-  omacom/omarchy-pkgs ships the same patch in its aarch64 `nvidia-open-dkms`.
-- **Fixes:** `nvKmsKapiRegisterSemaphoreSurfaceCallback()` leaks its callback record when RM
-  answers `NVOS_STATUS_ERROR_ALREADY_SIGNALLED`. Under explicit sync on Wayland that is nearly
-  every composited frame: about 40 bytes of kmalloc-64 per frame, 2.2 GB of unreclaimable slab
-  over 4.5 days as measured by the #1368 author. The fix is one `nvKmsKapiFree(cb);`.
-- **Test:** use Hyprland normally for several hours, sampling `sudo grep kmalloc-64
-  /proc/slabinfo` (or `slabtop -o`) and `SUnreclaim` in `/proc/meminfo` every hour: they grow
-  steadily without the patch, and stay flat with it.
-- **Upstream: open.** [NVIDIA/open-gpu-kernel-modules#1368](https://github.com/NVIDIA/open-gpu-kernel-modules/pull/1368), not merged.
-- **Drop when:** an NVIDIA release with #1368 reaches Arch.
-- **Notes:** formerly tracked in issue #13.
 
 <a id="nvidia-0004-hdmi-no-edid"></a>
 ### An HDMI port with no EDID reports disconnected (0004)
 
 - **Component:** `nvidia-open-dkms`, `0004-nvidia-drm-report-HDMI-without-EDID-as-disconnected.patch`.
-  RC only (1.102, #286).
+  Both channels since main builds for Quattro (RC 615.78.08-1.102, #286); on 620.85.02 its context
+  moved past the new ALLM-capable call, the check itself is unchanged.
 - **Fixes:** after a hibernation resume, the RTX's HDMI port reported a phantom monitor with
   nothing plugged in, which lit a phantom output and kept the dGPU awake. An HDMI sink always
   provides an EDID, so a connected HDMI connector with no EDID (and no force or EDID override) is
@@ -790,8 +735,9 @@ still unsigned, see [0001](#nvidia-0001-hibernate-power-off)). Not opened; a hum
 
 ## Hyprland: hyprland and hyprpm
 
-0.56.2-4.106 (Arch's PKGBUILD plus our patches; `recipes/hyprland/NOTES.md`), built on `main`
-for Quattro and promoted to RC. Once no patch is left, `bin/unpublish hyprland hyprpm` and delete the recipe.
+0.57.2-12.101 (Omarchy's own hyprland recipe, omacom/omarchy-pkgs `pkgbuilds/hyprland` as Omarchy
+built it for 0.57.2-12.1, plus our patches after Omarchy's; `recipes/hyprland/NOTES.md`), built on
+`main` for Quattro and promoted to RC. Once no patch is left, `bin/unpublish hyprland hyprpm` and delete the recipe.
 
 <a id="hyprland-reconnect-render-offset"></a>
 ### Reconnect render offset
@@ -805,15 +751,15 @@ for Quattro and promoted to RC. Once no patch is left, `bin/unpublish hyprland h
 - **Test:** open windows on a workspace on the HDMI monitor, unplug HDMI, wait a few seconds, plug
   it back in: the workspace comes back with its windows in place. Without the fix they render
   offset or off-screen until you switch workspaces.
-- **Upstream: merged-unreleased.** Fixed on `main` by
+- **Upstream: merged-released (0.57).** Fixed by
   [hyprwm/Hyprland#16140](https://github.com/hyprwm/Hyprland/pull/16140) (commit `e9e2f64c`,
-  "workspace: refactor workspace handling"), whose `activateWorkspace()` starts the same IN
-  animation. Related: hyprwm/Hyprland#15890 (`d8504461`) changed un-orphaning onto the fallback
-  output. Checked 2026-10-25: in no release yet; v0.56.2 is the latest, the fix is expected in
-  0.57. Our patch does not apply to `main`. `DELTA`'s `fixed-upstream` line flags the first
-  release with `e9e2f64c`; it never drops the patch by itself.
-- **Drop when:** we rebase onto an Arch Hyprland release with `e9e2f64c` (0.57 or later) **and** a
-  hardware test without the patch shows the bug is gone.
+  "workspace: refactor workspace handling"), in 0.57.2 (checked 2026-12-29): `onConnect()` no longer
+  calls `changeWorkspace()` itself, and the workspace lifecycle
+  (`LifecyclePolicyAdapter.cpp`, `finishLifecycleTransition()`) starts the same instant IN
+  animation. Related: hyprwm/Hyprland#15890 (`d8504461`). The patch still applies (offset only) and
+  only repeats that animation, so it stays until the hardware test below.
+- **Drop when:** an HDMI replug on the G16 with a build without the patch (0.57 or later) shows the
+  workspace back with its windows in place.
 - **Notes:** formerly tracked in issue #14.
 
 <a id="hyprland-seat-leave"></a>
@@ -856,8 +802,8 @@ for Quattro and promoted to RC. Once no patch is left, `bin/unpublish hyprland h
   RC 1.110): lock, close the lid to suspend, open it, type the password without clicking; three
   times. `WAYLAND_DEBUG=1` on the lock shows `wl_keyboard.leave` before
   `wl_seat.capabilities(0)`.
-- **Upstream: not submitted.** `updateCapabilities()` is unchanged on hyprwm/Hyprland `main`
-  (checked 2026-10-24). hyprwm/Hyprland#16178 reported the same symptom and was auto-closed
+- **Upstream: not submitted.** `updateCapabilities()` is unchanged in Hyprland 0.57.2 and Omarchy's
+  patches don't touch it (checked 2026-12-29; on `main` checked 2026-10-24). hyprwm/Hyprland#16178 reported the same symptom and was auto-closed
   (reports now go to Discussions). Discussion hyprwm/Hyprland#15963 (the first key after suspend is
   dropped, because `m_pressed` isn't cleared when keyboards are destroyed) is a different bug in
   the same path.
@@ -914,119 +860,30 @@ For a human to post as a hyprwm/Hyprland Discussion.
 > Tested on 0.56.2: leave arrives before `capabilities(0)`, and the window re-activates on every
 > re-add.
 
-<a id="hyprland-output-late-bind-inert"></a>
-### Late binds to removed outputs are inert
+<a id="hyprland-output-defunct-global-unprivileged"></a>
+### Sandboxed clients can bind a removed wl_output global
 
-- **Component:** `hyprland`/`hyprpm`, `output-late-bind-inert.patch`
-  (`src/protocols/core/Output.{cpp,hpp}`). Both channels from 0.56.2-4.104 (#422).
-- **Fixes:** a bind to a removed wl_output, or to one whose monitor has no backend output any more,
-  got a live resource: state events for a monitor that is gone, `outputBound` emitted, and (with
-  the monitor already freed) no release or destroy handler, so it never drained. Now it gets an
-  inert resource that drains on release or disconnect. It is the half of the flicker fix that
-  makes the delayed destroy below safe; on its own it does not stop the disconnects.
-- **Test:** the flicker reproducer under
-  [the delayed destroy](#hyprland-output-global-destroy-delay) exercises it: the delayed clients
-  bind outputs that are already removed, and none of them dies or leaks.
-- **Upstream: merged-unreleased.** Hyprland `main` `c7932c6efc69` ("core/output: install cleanup
-  handlers for inert resources") and `5b6b75ac5fa3` ("core/output: make late bindings to removed
-  outputs inert"), both 2026-10-21; backported as upstream wrote them, `src/` only (their
-  `tests/protocols/Output.cpp` needs main's test harness), with the removed warning spelled
-  `Log::logger->log` as in 0.56.2. Checked 2026-11-10: in no release; v0.56.2 is the latest.
-  `DELTA`'s `fixed-upstream` line flags the first release with `5b6b75ac5`.
-- **Drop when:** we rebase onto an Arch Hyprland release that contains both commits.
-
-<a id="hyprland-output-global-destroy-delay"></a>
-### Removed wl_output globals are destroyed 5 s later, not at once
-
-- **Component:** `hyprland`/`hyprpm`, `output-global-destroy-delay.patch`
-  (`src/protocols/core/Output.{cpp,hpp}`, `src/managers/ProtocolManager.cpp`). Both channels from
-  0.56.2-4.104 (#422). Ours: upstream has no fix.
-- **Fixes:** on the G16, resuming from hibernate with HDMI plugged in while asleep, the HDMI
-  connector came up, went away and came back within two seconds, and at that moment nearly every
-  Wayland client was disconnected with `wl_registry#2: error 0: global wl_output (75) is
-  unavailable`: Xwayland (not restarted), the shell, xdg-desktop-portal-gtk, fcitx5, Chrome, Slack
-  and an Electron app. Only a new session recovered. libwayland 1.26 posts that fatal error for a
-  bind to a global that has been `wl_global_destroy`ed; a global that was only
-  `wl_global_remove`d can still be bound, which is why a removed global is meant to be destroyed
-  later, once clients have seen the removal (wlroots waits 5 s, `wlr_global_destroy_safe`).
-  Hyprland 0.56.2 destroyed it at once in two places: `retireOutputGlobal()`
-  (`ProtocolManager.cpp`, a monitor with the same name added again) dropped a removed output with
-  no bound resources, and `CWLOutputProtocol::destroyResource()` dropped a removed output as soon
-  as its last resource was released. On a flicker every client has a bind in flight for the newly
-  announced output, hence the mass disconnect.
-  The patch: `remove()` records when the global was removed and arms a timer; `canDestroy()` is
-  true only 5 s after the removal with no resource bound. `retireOutputGlobal()` keeps a retired
-  output in `defunctOutputs` until then, `destroyResource()` destroys only then, and the timer's
-  `PROTO::sweepDefunctOutputs()` drops whatever has become destroyable from `defunctOutputs` and
-  `outputs` (a removed output that is never re-added now goes too, as in wlroots).
-  `isGlobalPrivileged()` also looks in `defunctOutputs`, so a sandboxed (security-context)
-  client's bind to a retired output isn't filtered into the same fatal error. Binds in the 5 s
-  window get an inert resource ([the backport above](#hyprland-output-late-bind-inert)).
-- **Evidence (headless, on the build host):** Hyprland nested in a private headless mutter
-  (render node only, its own HOME and runtime dir), ten clients that bind every announced
-  wl_output and release it on `global_remove` (four bind at once, six after 1 ms to 200 ms, as a
-  busy client would), and 60 rounds of `hyprctl output create headless FLICK`, 0-90 ms,
-  `hyprctl output remove FLICK`, 0-40 ms:
-  - stock 0.56.2-4: 4 of the 10 clients die, each with `wl_registry#2: error 0: global wl_output
-    (80) is unavailable`, the error Xwayland logged on the G16 (the delayed binders die; the
-    immediate ones survive);
-  - patched 0.56.2-4.104 (the chroot build): 0 of 10 die, in three runs of 60 rounds;
-  - lifecycle, patched: a client that binds FLICK's name 0 s, 1 s and 4 s after its removal
-    stays connected; at 6.5 s it gets "is unavailable", so the global is destroyed after the
-    delay, not leaked. After the loop, `PROTO::outputs` holds only the live output and
-    `PROTO::defunctOutputs` is empty (gdb with the debug package).
-- **Test (G16):** hibernate, plug HDMI in while it is asleep, resume: no client is disconnected
-  (`journalctl --user -b | grep -c 'is unavailable'` stays 0, Xwayland, the shell and Chrome keep
-  running). The passive HDMI recorder (`bin/g16-hdmi watch`, #158) shows whether the connector
-  flickered on that resume.
-- **Upstream: not submitted.** Hyprland `main` still destroys retired output globals at once
-  (checked 2026-11-10). Related: hyprwm/Hyprland#15351 (bound resources kept on a same-name
-  replace, the `defunctOutputs` this builds on) and `5b6b75ac5` / `c7932c6ef` (inert late binds),
-  neither of which delays the destroy.
-- **Drop when:** a Hyprland release delays destroying a removed wl_output global, and the
-  reproducer above shows no client dying without this patch.
-
-#### Upstream report draft
-
-For a human to post as a hyprwm/Hyprland Discussion (or as a pull request with the patch).
-
-> **Title:** Monitor flicker disconnects every client: removed wl_output globals are
-> wl_global_destroy'd immediately ("global wl_output (N) is unavailable")
->
-> When a monitor disappears and comes back quickly (an HDMI connector that flickers on resume, a
-> power blip on an external screen), nearly every Wayland client is disconnected at once with
-> `wl_registry#2: error 0: global wl_output (N) is unavailable`: Xwayland, the bar, portals,
-> input methods, browsers. Hyprland keeps running but the session is unusable.
->
-> libwayland's `registry_bind` posts that fatal error when the bound name is no longer in the
-> display's global list, i.e. after `wl_global_destroy`. A global that was only
-> `wl_global_remove`d is still bindable, which is why the removal should be followed by the
-> destroy some time later, once clients have seen `wl_registry.global_remove` (wlroots:
-> `wlr_global_destroy_safe`, 5 s). Hyprland destroys removed output globals immediately:
->
-> - `retireOutputGlobal()` (`src/managers/ProtocolManager.cpp`), when a monitor with the same
->   name is added again, drops the last reference to the old protocol object if no resource is
->   bound yet, so `~IWaylandProtocol` runs `wl_global_destroy` straight away;
-> - `CWLOutputProtocol::destroyResource()` does the same once the last resource of a defunct
->   output is released.
->
-> Every client that has received `wl_registry.global` for that output and has a `bind` in flight
-> then gets the fatal error. On a flicker that is every client, because they all bind each new
-> wl_output as soon as it is announced. The inert late binds on main (`5b6b75ac5`, `c7932c6ef`)
-> handle binds to a removed but still-alive global; they don't stop the immediate destroy.
->
-> Reproducer: a nested Hyprland, a few clients that bind every announced wl_output (some after a
-> short delay, as a busy client would) and release it on `global_remove`, and a loop of
-> `hyprctl output create headless FLICK; hyprctl output remove FLICK` with 0-90 ms between the
-> calls. On 0.56.2, 60 rounds kill 4 of 10 clients with "is unavailable"; with the change below,
-> none in 180 rounds.
->
-> Suggested fix: record the removal time in `CWLOutputProtocol::remove()` and arm a timer;
-> destroy a removed output (drop it from `PROTO::outputs` / `PROTO::defunctOutputs`) only once
-> 5 s have passed and no resource is bound, from `retireOutputGlobal()`, `destroyResource()` and
-> the timer alike. `isGlobalPrivileged()` should also accept globals in `defunctOutputs`, or a
-> sandboxed client's late bind is filtered into the same error. A patch against 0.56.2 is
-> available.
+- **Component:** `hyprland`/`hyprpm`, `output-defunct-global-unprivileged.patch`
+  (`src/managers/ProtocolManager.cpp`, `CProtocolManager::isGlobalPrivileged`). `main` from
+  0.57.2-12.101. Ours: what is left of the earlier `output-global-destroy-delay.patch` (#422), whose
+  delayed destroy Omarchy now carries as `wl-output-global-grace.patch` ([Dropped](#dropped)).
+- **Fixes:** on the G16, an HDMI connector that comes up, goes away and comes back within two
+  seconds on resume disconnected nearly every Wayland client with `global wl_output (N) is
+  unavailable`. Omarchy's grace patch keeps a removed wl_output global bindable for 5 s, as wlroots
+  does, but `isGlobalPrivileged()` only looks at the live `PROTO::outputs`: for a sandboxed
+  (security-context, e.g. Flatpak) client the retired global, now in `PROTO::defunctOutputs`, is
+  filtered as privileged and its in-flight bind still fails the same way. The patch looks in
+  `defunctOutputs` too, as our earlier patch did.
+- **Test:** the flicker reproducer from #422 (Hyprland nested in a private headless mutter, clients
+  that bind every announced wl_output, 60 rounds of `hyprctl output create headless FLICK` /
+  `hyprctl output remove FLICK`) with the clients run through a security context
+  (`wp_security_context_v1`): none of them is disconnected. On the G16: hibernate, plug HDMI in while
+  it is asleep, resume: `journalctl --user -b | grep -c 'is unavailable'` stays 0.
+- **Upstream: not submitted.** Hyprland 0.57.2 destroys retired output globals at once; Omarchy's
+  `wl-output-global-grace.patch` is "not yet upstream" either, and doesn't cover sandboxed clients
+  (checked 2026-12-29).
+- **Drop when:** Hyprland or Omarchy's recipe gives sandboxed clients the same grace period, or drops
+  the grace period (then this patch has nothing to build on).
 
 <a id="hyprland-xwayland-no-focus-window"></a>
 ### XWayland no-focus window
@@ -1057,7 +914,7 @@ For a human to post as a hyprwm/Hyprland Discussion (or as a pull request with t
     (the no-focus window never becomes a client).
 - **Test (G16, #424):** WoW with "Sound in Background" off, SUPER+arrow to a window on the other
   monitor: the sound stops, and comes back on SUPER+arrow back to WoW.
-- **Upstream: not submitted.** Not fixed on hyprwm/Hyprland `main` (checked 2026-11-10:
+- **Upstream: not submitted.** Not fixed in Hyprland 0.57.2 (checked 2026-12-29; on `main` 2026-11-10:
   `activateSurface` still sets `XCB_WINDOW_NONE`); no Hyprland PR or issue. The same change landed
   in wlroots (MR 5076, "xwayland: Activate the X root window when a Wayland window is activated",
   merged 2025-06-12), KWin (MR 7664, merged 2025-06-12) and Weston (MR 1761, merged 2025-05-23).
@@ -1091,58 +948,21 @@ For a human to post to hyprwm/Hyprland (a pull request with the patch, or a Disc
 > it instead of `XCB_WINDOW_NONE`, also when focus goes to no window at all. Related reports:
 > ValveSoftware/Proton#8676, ValveSoftware/Proton#10274.
 
-<a id="hyprland-session-lock-removed-output"></a>
-### Lock surfaces asked for on removed outputs are inert
-
-- **Component:** `hyprland`/`hyprpm`, `session-lock-removed-output.patch`
-  (`src/protocols/SessionLock.cpp`: `CSessionLockProtocol::onGetLockSurface` and the
-  `CSessionLockSurface` constructor). 0.56.2-4.106 on `main`. Work issue #131.
-- **Fixes:** while the session is locked, an output vanishes and comes back (an HDMI monitor
-  plugged in during hibernate, a connector flickering on resume). The Omarchy shell (Quickshell)
-  asks for a lock surface on a `wl_output` whose monitor is already gone. 0.56.2 logged
-  "monitor is gone for output resource" and returned without creating the
-  `ext_session_lock_surface_v1` object, so the shell's later `destroy` of that id was an
-  "invalid object" protocol error: Hyprland disconnected the shell ("The Wayland connection
-  experienced a fatal error: Invalid argument", "error in client communication") and both screens
-  stayed on Hyprland's "lockscreen app died" screen (on the G16, 2026-11-10, 0.56.2-4.105). The
-  patch creates the object anyway with only its destroy handlers: no configure, no
-  `newLockSurface`, so nothing is drawn for the missing output and the client can destroy it.
-  Recovery of the stranded lock afterwards is [0024](#omarchy-0024-stranded-lock)'s job; this
-  removes the disconnect itself.
-- **Evidence (headless, on the build host):** Hyprland nested in a private headless mutter
-  (render node only, its own HOME, runtime dir and D-Bus session, no audio), one Hyprland headless
-  output (`hyprctl output create headless`), a minimal Quickshell config holding the lock
-  (`WlSessionLock` with one `WlSessionLockSurface`). Each cycle adds a headless output and removes
-  it 50 ms later, then waits 0.5 s; 5 runs of 30 cycles per build:
-  - stock 0.56.2-4.105: the lock client was disconnected on the first cycle in 5 of 5 runs
-    (Hyprland logs "monitor is gone for output resource" for the new lock surface, then "error in
-    client communication"; Quickshell: `invalid object 45`, "fatal error: Invalid argument");
-  - patched 0.56.2-4.106: the lock client survived all 30 cycles in 5 of 5 runs (150 lock
-    surfaces on removed outputs, each inert, so the client's destroy is no error). With
-    the output kept for 2 s, lock surfaces on live outputs are still created and configured.
-- **Test (G16, #131):** with HDMI attached, lock, hibernate, unplug or plug HDMI while off, resume:
-  the shell keeps running (no "relaunching" in `journalctl --user -b`) and the lock screen shows on
-  every monitor.
-- **Upstream: merged-released.** hyprwm/Hyprland#16784 ("protocols/session-lock: fix removed output
-  causing a protocol error", refs hyprwm/Hyprland#16679), merged on `main` 2026-11-02 as
-  `8b6f4329af2e` and released in 0.57.1 (2026-11-03) as release-branch commit `518be87efbc5`.
-  Backported `src/` only: its test extends `tests/protocols/Output.cpp`, which 0.56.2's test tree
-  doesn't have. Omarchy closed omacom/omarchy#11084 as fixed by it for Omarchy 4.6.0 (2026-11-07);
-  related: omacom/omarchy#12208, omacom/omarchy#9156. `DELTA`'s `fixed-upstream` lines flag the
-  first release with either commit.
-- **Drop when:** we rebase onto an Arch Hyprland release that contains `8b6f4329` or `518be87e`
-  (0.57.1 or later).
-
 ## Omarchy: omarchy and omarchy-settings
 
-RC 4.5.0rc3-1.102 (`main`, from fork branch `asus/v4-5-0-rc2`), Quattro 4.0.6-1.3 (from
-`asus/v4-0-5`). Both packages build from the same source tree and carry the **same** patch list
+4.6.3-1.101 (`main`, Quattro, promoted to RC; from fork branch `asus/v4-6-3`, the
+`asus/v4-5-0-rc2` series moved onto `v4.6.3`). Both packages build from the same source tree and carry the **same** patch list
 (their `DELTA` files stay in lockstep, and they publish as one cohort). Their migrations apply the
 fixes that live in user config or `/etc` on `omarchy update`, and leave fixes made by hand alone.
 The patch table, the migrations and the rebase steps are in `recipes/omarchy/NOTES.md`; each fix's
 topic branch is on [omarchy-asus/omarchy](https://github.com/omarchy-asus/omarchy). ASUS patches
 are numbered `0001...`; fixes to Omarchy's own software that don't help the hardware are the
 `general-` series, carried without a separate approval and kept apart from the ASUS series.
+
+On 4.6.3 upstream removed `test/shell.d/hw-nvidia-test.sh` and other hardware tests
+(omacom/omarchy#19904), so the cases 0005, 0007, 0008 and 0026 had added there went with it; the
+entries below that cite it describe the 4.5 series. Their own test files (`hyprland-hybrid-cursor-test.sh`,
+`hybrid-video-decode-test.sh`, `launch-all-gpus-test.sh`) stay.
 
 <a id="omarchy-0001-asusd-hand-off"></a>
 ### asusd profile/EPP hand-off (0001)
@@ -1573,31 +1393,6 @@ bullets.)
 >
 > This pull request was written with Claude Code.
 
-<a id="omarchy-0010-rtkit"></a>
-### rtkit on x86_64 (0010-0011, 0022)
-
-- **Component:** `omarchy`/`omarchy-settings`, patches 0010-0011 (the two commits of
-  omacom/omarchy#12428, taken as is) and 0022 (ours: restart the portal and PipeWire only for a
-  session that started without rtkit). Migration `1789747667`. Both channels.
-- **Fixes:** rtkit was only in Omarchy's aarch64 package list, so on a fresh x86_64 install no
-  PipeWire thread ran realtime. With rtkit, PipeWire's data loop runs SCHED_RR at priority 20.
-  After installing rtkit, `xdg-desktop-portal` must restart before PipeWire, or PipeWire clients
-  take a hard `RLIMIT_RTTIME` of 0 from the stale portal (omacom/omarchy#12443).
-- **Test:** `pacman -Q rtkit`; the portal's `RTTimeUSecMax` (`busctl --user get-property ...
-  org.freedesktop.portal.Realtime RTTimeUSecMax`) is 200000; while audio plays, `ps -eLo
-  pid,cls,rtprio,comm | grep -E 'pipewire|data-loop'` shows RR 20. Not yet verified on the G16.
-- **Upstream: open.** We carry another contributor's PR,
-  [omacom/omarchy#12428](https://github.com/omacom/omarchy/pull/12428) "Install rtkit so PipeWire
-  gets realtime priority". As of 2026-10-18: head `dac602f5`, merges cleanly, no maintainer
-  decision. Omarchy's review bot (2026-10-01) ran it in a VM and pushed `dac602f5` (rtkit moves to
-  `omarchy-base.packages`, and the migration try-restarts `xdg-desktop-portal` before PipeWire); it
-  says (2026-10-04) that merged omacom/omarchy#12958 doesn't replace this PR; a contributor
-  (2026-10-12) calls it ready. #12428 adds rtkit to the base list without removing the aarch64
-  entry, so aarch64 lists it twice (harmless; worth a line on a rebase). 0022 is ours, not on that
-  PR. Optional: a comment on #12428 with G16 results; a human decides.
-- **Drop when:** #12428 is in an Omarchy release we build from (and 0022 with it, or upstreamed).
-- **Notes:** formerly tracked in issue #28.
-
 <a id="omarchy-0012-initramfs"></a>
 ### No NVIDIA early load in the initramfs on hybrids (0012-0013, 0021)
 
@@ -1634,14 +1429,15 @@ bullets.)
 <a id="omarchy-0016-tailscale"></a>
 ### Tailscale panel (0016)
 
-- **Component:** `omarchy`/`omarchy-settings`, patch 0016. Both channels, different versions:
-  - **RC** (since 1.102, #250): the bar follows tailscaled's IPN bus (one `tailscale debug
-    watch-ipn` per panel) and runs no client while the panel is closed; the open panel refreshes
-    everything on its interval. Fork commits `cf5cf22a` + `2a1d84b0` + `d3e137d8` on
-    `asus/v4-5-0-rc1`, squashed. Since 4.5.0rc2-1.101 it sits on top of #7623 (below), whose
-    light closed-panel poll the IPN-bus watch replaces; opening the panel fetches every peer.
-  - **Quattro:** polls only `tailscale status` while the panel is closed (fork branch
-    `perf/tailscale-poll`, `1b780450`).
+- **Component:** `omarchy`/`omarchy-settings`, patch 0016. Both channels (one build since the
+  Omarchy 4.5 stable switch, #411). The bar follows tailscaled's IPN bus (one `tailscale debug
+  watch-ipn` per panel) and runs no client while the panel is closed; the open panel refreshes
+  everything on its interval. Fork commits `cf5cf22a` + `2a1d84b0` + `d3e137d8` on
+  `asus/v4-5-0-rc1`, squashed. Since 4.5.0rc2-1.101 it sits on top of #7623 (below), whose
+  light closed-panel poll the IPN-bus watch replaces. Since 4.6.3-1.101 (`asus/v4-6-3`) it uses
+  upstream's `peersWanted` (omacom/omarchy#19970, in v4.6.0, which also fetches exit nodes and
+  accounts only while the panel wants peers) for the open-panel refresh and timer, in place of
+  our own `panelOpen`.
 - **Fixes:** the Tailscale bar panel polled full Tailscale state even with the panel closed, which
   kept waking the CPU on battery.
 - **Test:** with the panel closed, `sudo powertop` or `pidstat -p $(pgrep -d, tailscale) 5` shows
@@ -1675,59 +1471,10 @@ bullets.)
   restarts, and a slow reader gets one ErrMessage and is dropped (tailscale/tailscale#20062):
   restart with backoff and take the initial state on every connect; the stream is silent while the
   tailnet is idle, so no idle timeout (tailscale/tailscale#21220).
-- **Drop when:** RC: once a 4.5 tag contains `c872d57cf`, 0016 shrinks to the IPN-bus watcher; it
-  drops when #9894 (or an equivalent watcher) is released. Quattro: 0016 drops when a stable
-  release has `c872d57cf`.
+- **Drop when:** #9894 (or an equivalent watcher that stops the closed-panel poll) is in an
+  Omarchy release we build from. Checked 2026-12-29: v4.6.3 still polls `tailscale status` every
+  30 s with the panel closed.
 - **Notes:** formerly tracked in issue #31.
-
-<a id="omarchy-0017-monitor-watch-logind"></a>
-### Clamshell state from logind events (0017)
-
-- **Component:** `omarchy`/`omarchy-settings`, patch 0017 (`bin/omarchy-hyprland-monitor-watch`).
-  Both channels. Fork branch `perf/monitor-watch-logind` (`092904dd` plus fixup `58a8d2e1`).
-- **Fixes:** while docked, the monitor watcher re-ran the whole clamshell sync (hyprctl, jq,
-  flock) every 2 s as a backstop for lid drift, about 6% of a core for as long as an external
-  display is attached. The change listens to logind's `PrepareForSleep(false)` and `LidClosed`
-  changes instead.
-- **Test (G16, needed before submitting):** HDMI attached and idle: `top` shows no 2 s loop and the
-  watcher's CPU drops from about 6% of a core; close and open the lid while docked: the internal
-  panel goes off and back on; suspend and resume while docked: the state is right after resume;
-  `busctl monitor org.freedesktop.login1` shows `PropertiesChanged` for `LidClosed` (inferred from
-  introspection so far); restart logind: the watcher restarts its monitor.
-- **Upstream: not submitted.** Upstream `quattro` still has the `sleep 2` loop. Open PRs, not
-  ours, that touch the watcher: omacom/omarchy#14711 "Lock when a closed-lid session loses its last
-  external display" (conflicts; if it lands, rebase onto it), omacom/omarchy#15542 "Stop reloading
-  for an internal panel no reload can fix" (merges cleanly), omacom/omarchy#14780 (tests only).
-  Squash the fixup before opening.
-- **Drop when:** an equivalent change is in an Omarchy release we build from.
-- **Notes:** formerly tracked in issue #32.
-
-#### Upstream report draft
-
-omacom/omarchy, PR against `quattro`. Not opened; a human decides.
-
-> **Title:** Reconcile clamshell state on logind events instead of a 2s poll
->
-> While a laptop is docked, the monitor watcher re-runs the whole clamshell sync (hyprctl, jq,
-> flock and friends) every 2 seconds, as a backstop for lid drift that the Hyprland binds can miss,
-> mostly across suspend. That costs about 6% of a core for as long as an external display is
-> attached.
->
-> This listens to logind instead. Drift can happen at two moments: on resume, which logind signals
-> with `PrepareForSleep(false)`, and when the `LidClosed` property changes. Each runs the same sync
-> with the delayed retries a monitor change gets. Only a laptop listens, as before, when the
-> backstop ran only on a docked laptop. The listener is started again if it exits, for example when
-> logind restarts. logind announces `LidClosed` with `PropertiesChanged`; its introspection marks
-> only `Docked` and `OnExternalPower` as not emitting.
->
-> **Tests.** New `monitor-watch-events-test.sh`. The lid-inhibit, monitor-modeless and
-> monitor-recovery tests are updated. `./test/all` shows no new failures against stock `quattro`.
-> On hardware: lid close and open, and suspend and resume while docked, on an ASUS ROG Zephyrus G16
-> (fill in after the G16 run).
->
-> Overlaps #14711 in `bin/omarchy-hyprland-monitor-watch`. Whichever lands second needs a rebase.
->
-> This pull request was written with Claude Code.
 
 <a id="omarchy-0024-stranded-lock"></a>
 ### Stranded lock recovered while voxtype's OSD runs (0024, 0027)
@@ -1978,8 +1725,12 @@ omacom/omarchy#13782 offering it as an alternative. Not opened; a human decides.
   (2-12% of a core with nothing installed). It now rescans only when the app list really changes
   (a key of id, NoDisplay, icon and name per entry). Upstream's commit, taken as is; its test, a
   source-text check, is left out since 4.5.0rc2, which dropped such tests (omacom/omarchy#16334).
-- **Test:** save a dotfile in the home directory: no rescan; install an app: it and its icon
-  appear.
+  On 4.6.3 upstream's desktop-entry scan also reads each entry's dock click mode
+  (`X-Omarchy-Dock-Click`), which the key can't see, so an unchanged key still reruns that scan
+  (not the icon index), at most once per 5 s.
+- **Test:** save a dotfile in the home directory: no icon rescan, and at most one desktop-entry
+  scan per 5 s; install an app: it and its icon appear; change only an app's
+  `X-Omarchy-Dock-Click`: within 5 s a dock click follows it.
 - **Upstream: open.** omacom/omarchy#14992 "Rescan the app library only when the app list changes"
   (another contributor's PR; its commit `00697bf8c3`). The once-on-open rescan (the first-install
   race) is still there. A possible follow-up, not written or submitted: on open, compare the
@@ -2590,11 +2341,18 @@ Work still in issues, not in any recipe on `main` today:
 
 | change | was | dropped in | why |
 |---|---|---|---|
+| hyprland `output-late-bind-inert.patch`, late binds to removed outputs are inert (#422) | hyprland, both channels | hyprland 0.57.2-12.101 | backport of Hyprland `c7932c6ef` + `5b6b75ac5`, both in 0.57.2 (the patch reverse-applies there) |
+| hyprland `output-global-destroy-delay.patch`, removed wl_output globals destroyed 5 s later (#422) | hyprland, both channels | hyprland 0.57.2-12.101 | Omarchy's hyprland recipe carries the same fix as `wl-output-global-grace.patch` (5 s, as wlroots; omacom/omarchy-pkgs `pkgbuilds/hyprland`), taken over ours; the sandboxed-client part it lacks stays as [output-defunct-global-unprivileged](#hyprland-output-defunct-global-unprivileged) |
+| hyprland `session-lock-removed-output.patch`, lock surfaces on removed outputs are inert (#131) | hyprland, main (Quattro) | hyprland 0.57.2-12.101 | hyprwm/Hyprland#16784 (`8b6f4329` on `main`, `518be87e` on the release branch) is in 0.57.1, so in 0.57.2 |
+| 0481, amdgpu display power backports (an orphaned pipe torn down on boot for s0i3, `98e08a815ef6`; CACP for the OLED eDP, hand-ported from `7b0cc3085216`) | linux-omarchy, both channels | linux-omarchy 1:7.3.11-2.101 | both commits are in mainline 7.3 (by 7.3-rc1), so in the 7.3.11 base: the patch no longer applies (reversed) and 7.3's `amdgpu_dm_backlight.c` has `panel_power_savings` with CACP. Formerly issue #46 |
+| 0003, nvkms semaphore-surface callback leak (NVIDIA/open-gpu-kernel-modules#1368) | nvidia-open-dkms (and its copy on linux-omarchy's prebuilt modules), both channels | nvidia-open-dkms 620.85.02-7.101, linux-omarchy 1:7.3.11-2.101 | NVIDIA's 620.85.02 release frees the callback record itself (`nvKmsKapiFree(cb)` in the `NVOS_STATUS_ERROR_ALREADY_SIGNALLED` case of `nvkms-kapi-sync.c`), the same one line as the patch; the pull request is still open because NVIDIA lands fixes through its releases. Formerly issue #13 |
 | 9900, EXPERIMENTAL Zen 5c-first soft park (five default-off scheduler knobs: amd_hfi ranking, soft wakeup preference, workload-class steering, SMT packing, NOHZ idle balancer) | linux-omarchy, both channels, ours-only | RC linux-omarchy 7.2.8-9.112; Quattro keeps its frozen build until it picks up the trunk | the battery A/B (#10, 2026-10-27, console only on the G16) found no win at idle: ranking efficiency or inverted, wake_preferred all and wake_pack each within 0.03 W of stock, all three together 0.14 W worse; RAPL package power is only 0.36-0.43 W at idle, so the cores have almost nothing left to save. The light-load half was not run; the CPU-setting A/B (#328) found nothing under light load either |
+| 0010-0011 and 0022, rtkit on x86_64 and restarting the portal and PipeWire only for a session that started without it (#28) | omarchy, both channels | 4.6.3-1.101 | upstream's omacom/omarchy#16824 (`b58e5b999`, in v4.6.0) carries #12428's two commits, and its `omarchy-realtime-repair` restarts a portal only while it still reports a zero realtime budget, which covers 0022 |
+| 0017, clamshell state from logind events instead of a 2 s poll (#32) | omarchy, both channels | 4.6.3-1.101 | upstream's omacom/omarchy#20692 (`e05386065`, in v4.6.0) watches logind's lid and resume signals itself, with a 60 s backstop |
 | 0028, the lock takes typing after an NVIDIA VT switch (#302, #393) | omarchy RC | RC 4.5.0-3.101 | upstream's omacom/omarchy#17277 (`00e4a1223` on `v4-5-0`) is in v4.5.0, the release this build is based on. It made `LockView.qml` give the password field its focus back after a VT switch and the first blank countdown after a resume 15 s; Hyprland's [seat-leave](#hyprland-seat-leave) patch stays for other Qt windows |
 | 0014-0015, webcam menu guard from udev | omarchy, both channels | RC 4.5.0-3.101; Quattro with its move to the 4.5 recipes (#411) | upstream's omacom/omarchy#15910 (`7388fe251` on `v4-5-0`, merged on `quattro` as `2afe8589`) is in v4.5.0, with the same `bin/omarchy-hw-webcam` RC's patches made (Quattro's older 0015, `6c7d7001` alone, lacked #15910's v4l2loopback fix). Measured on the G16 at `6c7d7001`: 125 ms per call with the camera awake about 2.6 s, against about 5.5 ms with it left suspended. Formerly issue #30 |
 | general-0003, the lock's password field lost the keyboard after a suspend (#295) | omarchy RC | RC 4.5.0rc1-1.110 (#306) | the Hyprland seat fix ([seat-leave](#hyprland-seat-leave)) sends `wl_keyboard.leave`, so Qt re-activates the lock window with stock `LockView.qml`; reverted on the fork by `b5af08c6` |
 | 0018, launcher icon index throttle | omarchy, both channels | RC 4.5.0rc1-1.109 (#299); Quattro with its move to the 4.5 recipes (#411) | replaced by upstream's omacom/omarchy#14992, carried as [general-0004](#omarchy-general-0004-app-library). Its follow-up plan (rescan on open only when the icon theme caches changed, single-pass indexing) was never written or submitted. Formerly issue #33 |
-| 0481's self-refresh-on-tearing-flips part (`2e54a92e0136`) | linux-omarchy, part of [0481](#kernel-0481-amdgpu-display-power) | RC linux-omarchy 7.2.15-1.101; Quattro keeps it until it picks up the trunk | in 7.2.11 stable (`04ee82fec489`), so in the 7.2.15 base; the rest of 0481 stays |
+| 0481's self-refresh-on-tearing-flips part (`2e54a92e0136`) | linux-omarchy, part of 0481 | RC linux-omarchy 7.2.15-1.101 | in 7.2.11 stable (`04ee82fec489`), so in the 7.2.15 base; the rest of 0481 went in 1:7.3.11-2.101 (above) |
 | `asus-zephyrus-g16-control`, the G16 Control widget package | asus-rog-nkey-winlock | RC (0.1.0-103 replaces it) | the widget is the omarchy-asus plugin (#183); RC's `asus-rog-nkey-winlock` replaces the transitional package |
 | hid-asus Win-lock DKMS module (`recipes/hid-asus-winlock-dkms-reference/`) | out of tree | linux-omarchy 7.2.8-9.1 | the same patch is in the kernel as [0568](#kernel-0568-winlock); kept as a reference, not built |

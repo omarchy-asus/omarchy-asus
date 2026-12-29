@@ -1,7 +1,8 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Diogo Chaves
 Date: Mon, 19 Oct 2026 19:39:14 -0300
-Subject: [PATCH 27/27] Count only lockers under this Hyprland as holding its lock
+Subject: [PATCH 20/21] Count only lockers under this Hyprland as holding its
+ lock
 
 A Quickshell or hyprlock started under another Hyprland (a second login, a
 nested or sandboxed desktop) can't hold this compositor's lock, yet it made
@@ -19,7 +20,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
  2 files changed, 55 insertions(+), 3 deletions(-)
 
 diff --git a/bin/omarchy-hyprland-session-lock-stranded b/bin/omarchy-hyprland-session-lock-stranded
-index 24ab5b809..3421ce7af 100755
+index 24ab5b80..3421ce7a 100755
 --- a/bin/omarchy-hyprland-session-lock-stranded
 +++ b/bin/omarchy-hyprland-session-lock-stranded
 @@ -7,8 +7,9 @@
@@ -63,7 +64,7 @@ index 24ab5b809..3421ce7af 100755
 +  [[ $pid == "$1" ]] || in_other_hyprland "$pid" || is_voxtype_osd "$pid" || exit 2
  done < <(pgrep -u "$UID" -x 'quickshell|qs|hyprlock')
 diff --git a/test/shell.d/hyprland-session-lock-test.sh b/test/shell.d/hyprland-session-lock-test.sh
-index e47ffa7ef..f77f4a3ac 100644
+index e47ffa7e..f77f4a3a 100644
 --- a/test/shell.d/hyprland-session-lock-test.sh
 +++ b/test/shell.d/hyprland-session-lock-test.sh
 @@ -39,6 +39,13 @@ locker() {
@@ -122,6 +123,3 @@ index e47ffa7ef..f77f4a3ac 100644
 +signature=
 +assert_stranded 2 "$locked_monitors" "100 600" "with no signature of its own, the asking shell counts every locker"
 +signature=this-hyprland
--- 
-2.56.0
-

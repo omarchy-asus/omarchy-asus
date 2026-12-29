@@ -1,7 +1,8 @@
 diff --git a/drivers/hid/hid-asus.c b/drivers/hid/hid-asus.c
+index f8339740b..a8d42d09b 100644
 --- a/drivers/hid/hid-asus.c
 +++ b/drivers/hid/hid-asus.c
-@@ -100,6 +100,7 @@ MODULE_DESCRIPTION("Asus HID Keyboard and TouchPad");
+@@ -102,6 +102,7 @@ MODULE_DESCRIPTION("Asus HID Keyboard and TouchPad");
  #define QUIRK_ROG_ALLY_XPAD		BIT(13)
  #define QUIRK_HID_FN_LOCK		BIT(14)
  #define QUIRK_FILTER_CAMERA_COMPANION	BIT(15)
@@ -9,7 +10,7 @@ diff --git a/drivers/hid/hid-asus.c b/drivers/hid/hid-asus.c
  
  #define I2C_KEYBOARD_QUIRKS			(QUIRK_FIX_NOTEBOOK_REPORT | \
  						 QUIRK_NO_INIT_REPORTS | \
-@@ -505,6 +506,16 @@ static int asus_raw_event(struct hid_device *hdev,
+@@ -513,6 +514,16 @@ static int asus_raw_event(struct hid_device *hdev,
  	if (drvdata->quirks & QUIRK_MEDION_E1239T)
  		return asus_e1239t_event(drvdata, data, size);
  
@@ -26,13 +27,13 @@ diff --git a/drivers/hid/hid-asus.c b/drivers/hid/hid-asus.c
  	/*
  	 * Skip these report ID, the device emits a continuous stream associated
  	 * with the AURA mode it is in which looks like an 'echo'.
-@@ -1715,7 +1726,8 @@ static const struct hid_device_id asus_devices[] = {
+@@ -1829,7 +1840,8 @@ static const struct hid_device_id asus_devices[] = {
  	  QUIRK_USE_KBD_BACKLIGHT | QUIRK_ROG_NKEY_KEYBOARD },
  	{ HID_USB_DEVICE(USB_VENDOR_ID_ASUSTEK,
  	    USB_DEVICE_ID_ASUSTEK_ROG_NKEY_KEYBOARD2),
 -	  QUIRK_USE_KBD_BACKLIGHT | QUIRK_ROG_NKEY_KEYBOARD | QUIRK_HID_FN_LOCK },
 +	  QUIRK_USE_KBD_BACKLIGHT | QUIRK_ROG_NKEY_KEYBOARD |
 +		QUIRK_HID_FN_LOCK | QUIRK_HID_WIN_LOCK },
- 	{ HID_USB_DEVICE(USB_VENDOR_ID_ASUSTEK,
- 	    USB_DEVICE_ID_ASUSTEK_ROG_Z13_LIGHTBAR),
- 	  QUIRK_USE_KBD_BACKLIGHT | QUIRK_ROG_NKEY_KEYBOARD },
+ 	{ HID_I2C_DEVICE(USB_VENDOR_ID_ASUSTEK,
+ 	    USB_DEVICE_ID_ASUSTEK_ROG_NKEY_KEYBOARD2),
+ 	  QUIRK_USE_KBD_BACKLIGHT | QUIRK_ROG_NKEY_KEYBOARD | QUIRK_HID_FN_LOCK },

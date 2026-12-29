@@ -1,7 +1,8 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: rdoupe
 Date: Sun, 18 Oct 2026 03:25:29 -0400
-Subject: [PATCH 03/24] Let another power manager own the profile on plug and unplug
+Subject: [PATCH 03/21] Let another power manager own the profile on plug and
+ unplug
 
 The battery service re-applies the remembered AC or battery profile on every
 power-source change. On machines where a vendor daemon or the user's own tool
@@ -16,6 +17,9 @@ charge_mode.
 
 Backport to v4.5.0-rc2: upstream dropped the source-text checks this test ended with (omacom/omarchy#16334), so the new cases follow the init check.
 
+Backport to v4.6.3: upstream's powerprofiles-set test gained a profile
+floor case; ours follow it.
+
 Co-Authored-By: Claude Opus 5.5
 Backport-of: 308e4a372f72cc09191b73c22196b4680a5f8bda
 Backport-of: 524481be00a132f117b6b04c40bcb8816ff22c75 (fixup)
@@ -28,7 +32,7 @@ Backport-of: 524481be00a132f117b6b04c40bcb8816ff22c75 (fixup)
  3 files changed, 29 insertions(+)
 
 diff --git a/bin/omarchy-powerprofiles-set b/bin/omarchy-powerprofiles-set
-index 6358bc53a..a6afc2adb 100755
+index 6358bc53..a6afc2ad 100755
 --- a/bin/omarchy-powerprofiles-set
 +++ b/bin/omarchy-powerprofiles-set
 @@ -29,6 +29,14 @@ case "$action" in
@@ -47,10 +51,10 @@ index 6358bc53a..a6afc2adb 100755
  # USB-C charger delivers far less (100 W, against 200-330 W from the
  # barrel), so there it saves power as on battery: balanced unless a profile was
 diff --git a/manual/36-system-sleep.md b/manual/36-system-sleep.md
-index f981fd014..611fb3a0d 100644
+index 3b37966a..d794363b 100644
 --- a/manual/36-system-sleep.md
 +++ b/manual/36-system-sleep.md
-@@ -10,6 +10,8 @@ On a laptop, Omarchy remembers your power profile separately for plugged in and
+@@ -12,6 +12,8 @@ The quickest way to change it is the power panel in the top bar (`Super + Ctrl +
  
  You can see what your machine offers with `omarchy powerprofiles list`, and set the one you want for the state you're currently in with `omarchy powerprofiles set autodetect power-saver`. To set the other state without unplugging anything, name it directly: `omarchy powerprofiles set battery power-saver`. Whatever you pick is what you'll get back the next time you're in that state. On an ASUS ROG laptop, a USB-C charger is a state of its own, `usb-c`, apart from the barrel adapter's `ac`: it defaults to balanced, and `omarchy powerprofiles set usb-c performance` sets it from anywhere.
  
@@ -60,10 +64,10 @@ index f981fd014..611fb3a0d 100644
  
  You toggle suspend by running `omarchy toggle suspend` from the terminal. That just reveals/hides the option under _System_ (or `Super + Esc`), and then you can see if it works consistently on your system. If not, you can hide it again with the same command.
 diff --git a/test/shell.d/powerprofiles-set-test.sh b/test/shell.d/powerprofiles-set-test.sh
-index eccb82fee..8558ac9e7 100755
+index e0cc2103..598bbf3a 100755
 --- a/test/shell.d/powerprofiles-set-test.sh
 +++ b/test/shell.d/powerprofiles-set-test.sh
-@@ -38,6 +38,9 @@ export OMARCHY_POWERPROFILES_STATE_DIR="$tmp_dir/state"
+@@ -42,6 +42,9 @@ export OMARCHY_POWERPROFILES_STATE_DIR="$tmp_dir/state"
  # No ASUS charge_mode here, so an ASUS ROG laptop running this on USB-C power gets the
  # same results as any other machine.
  export OMARCHY_SYS_ROOT="$tmp_dir/sys"
@@ -73,10 +77,10 @@ index eccb82fee..8558ac9e7 100755
  
  "$ROOT/bin/omarchy-powerprofiles-set" ac balanced
  [[ $(<"$tmp_dir/state/ac") == "balanced" ]] || fail "power profile stores AC preference"
-@@ -75,3 +78,19 @@ pass "power profile retains performance as AC default"
- "$ROOT/bin/omarchy-powerprofiles-init"
- [[ $(tail -n 1 "$tmp_dir/calls") == "power-saver" ]] || fail "init restores the autodetected preference"
- pass "power profile init restores the autodetected preference"
+@@ -118,3 +121,19 @@ expected=$'-m 768 -a -p 4242\n-m 1024 -a -p 4242\n-m 0 -a -p 4242'
+ [[ $(<"$UCLAMP_LOG") == "$expected" ]] ||
+   fail "power profile floor follows the profile once listening, on profile changes and logins" "$(<"$UCLAMP_LOG")"
+ pass "power profile floor follows the profile once listening, on profile changes and logins"
 +
 +mkdir -p "$HOME/.local/state/omarchy/toggles"
 +touch "$HOME/.local/state/omarchy/toggles/powerprofiles-autoswitch-off"
@@ -93,6 +97,3 @@ index eccb82fee..8558ac9e7 100755
 +  fail "an explicit profile still applies when autoswitch is off"
 +pass "an explicit profile still applies when autoswitch is off"
 +
--- 
-2.56.0
-

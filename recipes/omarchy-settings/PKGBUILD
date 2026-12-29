@@ -10,10 +10,10 @@
 #    provenance only (empty when cut from a bare commit). omarchy and
 #    omarchy-settings must always carry identical _tag/_commit/pkgver/sha256sums.
 pkgname='omarchy-settings'
-_tag='v4.5.0'
-_commit='ac2690cd7be4f47e4a255f5e2e78d904d436b068'
-pkgver=4.5.0
-pkgrel=3.102
+_tag='v4.6.3'
+_commit='470ba00c2fc246eaa5903863d9a81c48225687e1'
+pkgver=4.6.3
+pkgrel=1.101
 pkgdesc='Omarchy user defaults, /etc/skel content, fonts, plymouth theme, and support helpers (omarchy-asus build)'
 # Arch-specific because the shipped /etc tree is not the same on every
 # architecture for older sources: their zram and oomd drop-ins belong to the
@@ -77,8 +77,6 @@ backup=(
   'etc/systemd/system/plocate-updatedb.service.d/ac-only.conf'
   'etc/systemd/system.conf.d/20-omarchy-nofile.conf'
   'etc/systemd/user.conf.d/20-omarchy-nofile.conf'
-  'etc/sddm.conf.d/10-theme.conf'
-  'etc/sddm.conf.d/10-wayland.conf'
   'etc/udev/rules.d/60-omarchy-io-scheduler.rules'
   'etc/udev/rules.d/99-omarchy-power-profile.rules'
   'etc/udev/rules.d/99-omarchy-wifi-powersave.rules'
@@ -144,16 +142,12 @@ else
         0007-Keep-video-decode-and-GLX-on-the-iGPU-when-it-is-a-n.patch
         0008-Keep-mpv-and-Chromium-video-decode-on-the-iGPU-of-hy.patch
         0009-Set-the-ASUS-ROG-ALC285-Master-to-full-scale-under-t.patch
-        0010-Install-rtkit-so-PipeWire-gets-realtime-priority.patch
-        0011-Install-rtkit-on-fresh-installs-and-restart-the-port.patch
         0012-Stop-early-loading-the-NVIDIA-driver-on-hybrid-GPU-m.patch
         0013-Restore-the-drop-in-when-the-initramfs-rebuild-fails.patch
         0016-Follow-tailscaled-s-IPN-bus-instead-of-polling-Tails.patch
-        0017-Reconcile-clamshell-state-on-logind-events-instead-o.patch
         0019-Give-a-connector-name-both-GPUs-expose-to-the-card-t.patch
         0020-Repin-only-the-video-decode-pins-Omarchy-wrote.patch
         0021-Remove-the-NVIDIA-drop-in-only-when-it-is-the-one-Om.patch
-        0022-Restart-the-portal-and-PipeWire-only-for-a-session-t.patch
         0023-Leave-mpv-alone-when-the-user-sets-hwdec-or-vaapi-de.patch
         0024-Recover-a-stranded-lock-while-voxtype-s-dictation-OS.patch
         0025-Swap-the-G16-Control-widget-s-dead-link-for-the-omar.patch
@@ -163,35 +157,31 @@ else
         general-0001-Float-a-moved-window-once-its-app-has-caught-up-with.patch
         general-0002-Keep-the-sleep-monitor-running-across-suspends.patch
         general-0004-Rescan-the-app-library-only-when-the-app-list-change.patch)
-  sha256sums=('c31a1cb76aa89e78254603f7ea6deecd9ed7e78309befd9a0b70ddbf015468ba'
-              'b86866617b28d01f3c59a963a2c8202802d3960d549a54c9d0cb926b60eb6433'
-              'd88f78f5a59dbd031b3a42b5c4cf604e3f14f0b4d237ddae2bad579580f7949e'
-              '42967248ba964cc7d21c4e99ca151ea18a9be4192ded150c2e17685063795914'
-              '5383d200ea3a24d342ae0042e9900d6370ad0405b2d7e07f6a5e6fdf75a016b6'
-              'bb2b08741850535f2ea03a7b4ec84e96c1c60ad97c53ec5d218bbb49db5c202b'
-              '862067554f69867a558114da5d1b22dffffe29ba039fd463460bb07981358692'
-              'aeee5d57219a6bbca261cbbc75d4e3412299dd5274c569187ab236d26e85035c'
-              'f2b9a13f26bd460a52044d59e5d355f8388a8e82f6afa1782c0175d8215c4fed'
-              '50931d24c256636ce67a8d63380c3be48d0662e398d604ed073140228763231f'
-              'fb79d29885d0087779e53da2ab7b168ad4cac1f4d6180f63d4c87258a88a75e6'
-              'f42d3acc18a09b6f498a2c0d5a103a487381c9a59b689496a587a9b56a3bff06'
-              '937809a3b3412d5db240e98a9cd51c6eee999b64db7e30ca8b8c39fea9b767a8'
-              '3b56da054d6126dfa64715c45c85124f927e564a74b38aa7d6cd29e4762fd6c6'
-              'eee3a7232fd99f79ca5e2147352c69aa57963ddf858a40ce724ce661fc266c42'
-              '57091f37e8d5e6480b27e282bf9cf7cce8943954de12b98dc57ace9ed2f3447c'
-              '6f9aeb0ec6b52d995ea1afd6755ff66cd8bec8ae930dedfbde0268d501514b39'
-              '1f7b0dec99c60830061d36c12524b77fbd96082ae25f564b9ad777d0a05c71db'
-              'ae380acd6edee4e028c294e54978a87cd64e5da59bf5b861ab2acdbd03203749'
-              'bd5c52f6c42113944ee3486354e816613fb37c1fe78c349f151b00ba74498fd6'
-              '236fd084a6fca8f6805743069eb5f73121c758002be1d24ac774b621be750489'
-              'bd983de9aaaac2b2a2ae07ad779f6028113c85b19cd1719e437b421c11ed957d'
-              '21b75af7231909ce026cf2e4c35333a11cf7af50b9ef91c345c6ef06d0f82b1c'
-              '2acb18f575ad44556aa907fc64fdfe421c1cb2adab258b72a600300db9a277e6'
-              'cfac1fa948909274c90e1ed7b3f7b08e2eb0dfa1e664e6a852e9262b01122c00'
-              'a04ef9b35a1e9b252f6992e8fee3fd441f84eb8e965b627d8a879e220d68b52b'
-              '4ebb0e7fc6a36374c7c4f79677b275e5ca0c5be8e19f865ce6f2233a03078b1f'
-              '517940a31b8549c5e8fd454a52b74f1b2817b1865bc3b5e978743653b43b1c44'
-              '87329ded30f1239736f4428263db391d0f84e0c9a17d99824a10ff0a9aac0e1b')
+  sha256sums=('5158e75eacbd9fe8f234be19ec47196a794765285323343628846c778cf7a306'
+              'ef47fe5eac56fed7780f7badbd9111dbd766be73c8d61d033a0fb2e8a0a9ffe3'
+              '838a6fe475e2edf8f91d95c5e4e07ad84f25c4c1631b5acff881f208092d9a3c'
+              '49347b5caf92c72dcd01e05300a425692da2554c5a1ce3a7261b3c50768b382a'
+              '82d3ff225f951da17ba79917c343ca31ff0d45a73f1583d6a3b53e39052f42d6'
+              '46bc29bfa47d4e022709268165e7f02fe0a3049799c5802603df27822fc07267'
+              'bccb6f0a6eae0ed6b9a9f44d8a7a298aaee5d81a60ffdd5f4daa65082916aaed'
+              '6d9fa3d2437d6a46b9f73607a80fc013e7c197e6360d9bba3fbf9cbfcfe8821a'
+              '034d2a599a69bbc92fe5b2621f7e20aefdf50895a00f7c1c14df4943c25bb01e'
+              'f94582647a0365937b8311b2f5b0d641c8e4f3920ce70628ed0c166bc537976d'
+              '00b324dbd98147252fa2fd3f64d461e93d14acbbaf0f6852a331dee1fb3ece52'
+              'ee6104d35f29fda18c7535319ee629175ee3c755f7f3b58cdd4d59277ff4de67'
+              '62b12227c8858564b7dbf490b82fdd3a8f102510880c312bec32a38ffeb2d4c5'
+              '6681bba64a97deb4ceb7c87aa35a31f7cc2e8df97143b04121c3f5b648fd63f7'
+              '0ccf9bf7cc0e751de38faf96f99b4b0c069b0f67e08709cec187c02369654c69'
+              '90c1bc3f48cd11162a7fb880501b1577d48aac898c942bb4e543d3f9060ac595'
+              '0a7772ff3d20b1b2ddcc369423ddc4cbdc6cf167e2ec1228be93d6911cf141ae'
+              'e52a0ae80d98759ede72a2ba69f0af82bd7624da2d73ca96b71fe90848570a12'
+              'c8783e3250e269fcc0939160fe1564f089d7fb4217ad533d4a6dced33a16b6ac'
+              '6fb5ece11f337dcb5d943a7eaa6c1558e424d1a1fdb897e8812ea9342391f85e'
+              '57afa02303e434d904e84008fefb0e973e46c27a5ece546908a2d47cc20cf161'
+              '3280a6f65fa516f74453720f3598dabe475b2c26d74aab136caf1e1f576d572a'
+              '44e92d2c433d1e637808ccd7f421c21253a31a755856fca95228c9ff1dea8820'
+              'c5c3f399255867de6daf1bec20309f757b3903b218ae9c1b47418b85fede4017'
+              '31ef291cf81d1ff944c83543984996da83e297027ca5e99a8677caa75f858d50')
 fi
 
 prepare() {
@@ -199,6 +189,9 @@ prepare() {
     rm -rf "$srcdir/omarchy"
     mkdir -p "$srcdir/omarchy"
     cp -a "${OMARCHY_SRC}/." "$srcdir/omarchy/"
+    # cp -a keeps the checkout's modes; normalize umask-0002 checkouts to
+    # standard 0644/0755 modes without following symlinks.
+    chmod -R u+rwX,go=rX "$srcdir/omarchy"
   fi
   patch -d "$srcdir/omarchy" -Np1 -i "$srcdir/0001-Stop-asusd-from-switching-the-power-profile-and-EPP-.patch"
   patch -d "$srcdir/omarchy" -Np1 -i "$srcdir/0002-Save-power-on-USB-C-chargers-on-ASUS-ROG-Zephyrus-la.patch"
@@ -209,16 +202,12 @@ prepare() {
   patch -d "$srcdir/omarchy" -Np1 -i "$srcdir/0007-Keep-video-decode-and-GLX-on-the-iGPU-when-it-is-a-n.patch"
   patch -d "$srcdir/omarchy" -Np1 -i "$srcdir/0008-Keep-mpv-and-Chromium-video-decode-on-the-iGPU-of-hy.patch"
   patch -d "$srcdir/omarchy" -Np1 -i "$srcdir/0009-Set-the-ASUS-ROG-ALC285-Master-to-full-scale-under-t.patch"
-  patch -d "$srcdir/omarchy" -Np1 -i "$srcdir/0010-Install-rtkit-so-PipeWire-gets-realtime-priority.patch"
-  patch -d "$srcdir/omarchy" -Np1 -i "$srcdir/0011-Install-rtkit-on-fresh-installs-and-restart-the-port.patch"
   patch -d "$srcdir/omarchy" -Np1 -i "$srcdir/0012-Stop-early-loading-the-NVIDIA-driver-on-hybrid-GPU-m.patch"
   patch -d "$srcdir/omarchy" -Np1 -i "$srcdir/0013-Restore-the-drop-in-when-the-initramfs-rebuild-fails.patch"
   patch -d "$srcdir/omarchy" -Np1 -i "$srcdir/0016-Follow-tailscaled-s-IPN-bus-instead-of-polling-Tails.patch"
-  patch -d "$srcdir/omarchy" -Np1 -i "$srcdir/0017-Reconcile-clamshell-state-on-logind-events-instead-o.patch"
   patch -d "$srcdir/omarchy" -Np1 -i "$srcdir/0019-Give-a-connector-name-both-GPUs-expose-to-the-card-t.patch"
   patch -d "$srcdir/omarchy" -Np1 -i "$srcdir/0020-Repin-only-the-video-decode-pins-Omarchy-wrote.patch"
   patch -d "$srcdir/omarchy" -Np1 -i "$srcdir/0021-Remove-the-NVIDIA-drop-in-only-when-it-is-the-one-Om.patch"
-  patch -d "$srcdir/omarchy" -Np1 -i "$srcdir/0022-Restart-the-portal-and-PipeWire-only-for-a-session-t.patch"
   patch -d "$srcdir/omarchy" -Np1 -i "$srcdir/0023-Leave-mpv-alone-when-the-user-sets-hwdec-or-vaapi-de.patch"
   patch -d "$srcdir/omarchy" -Np1 -i "$srcdir/0024-Recover-a-stranded-lock-while-voxtype-s-dictation-OS.patch"
   patch -d "$srcdir/omarchy" -Np1 -i "$srcdir/0025-Swap-the-G16-Control-widget-s-dead-link-for-the-omar.patch"
@@ -303,6 +292,25 @@ package() {
   install -Dm644 default/systemd/user/omarchy-sleep-lock.service "$pkgdir/usr/lib/systemd/user/omarchy-sleep-lock.service"
   install -Dm644 default/systemd/user/omarchy-recover-internal-monitor.service "$pkgdir/usr/lib/systemd/user/omarchy-recover-internal-monitor.service"
   install -Dm644 default/systemd/user/omarchy-migrate-notify.service "$pkgdir/usr/lib/systemd/user/omarchy-migrate-notify.service"
+  if [[ -f default/systemd/user/omarchy-boot-notify.service ]]; then
+    install -Dm644 default/systemd/user/omarchy-boot-notify.service "$pkgdir/usr/lib/systemd/user/omarchy-boot-notify.service"
+    install -Dm644 default/systemd/system/omarchy-boot-sync.service "$pkgdir/usr/lib/systemd/system/omarchy-boot-sync.service"
+    install -Dm644 default/systemd/system/omarchy-boot-confirm.service "$pkgdir/usr/lib/systemd/system/omarchy-boot-confirm.service"
+  fi
+  # Snapshot overlay (every install, both boot loaders) and the restore that
+  # a systemd-boot machine applies while it restarts. Sources carrying the
+  # hash-gated rebuild hook install these under /etc/initcpio/ (which mkinitcpio
+  # searches ahead of /usr/lib/initcpio/) so unchanged settings updates do not
+  # trip 90-mkinitcpio-install.hook on every release.
+  local hook initcpio_dir="$pkgdir/usr/lib/initcpio"
+  if [[ -f default/libalpm/hooks/91-omarchy-initcpio-rebuild.hook ]]; then
+    initcpio_dir="$pkgdir/etc/initcpio"
+  fi
+  for hook in omarchy-snapshot-overlay omarchy-restore; do
+    [[ -f default/initcpio/hooks/$hook ]] || continue
+    install -Dm644 "default/initcpio/hooks/$hook" "$initcpio_dir/hooks/$hook"
+    install -Dm644 "default/initcpio/install/$hook" "$initcpio_dir/install/$hook"
+  done
   # Compatibility alias for the old unit name. Existing users have an absolute
   # graphical-session.target.wants symlink to this path from when they were set
   # up, and the migration that repoints it only runs for users who actually run
@@ -311,12 +319,38 @@ package() {
   # migrations. Droppable once installs have run migration 1785095882.
   ln -sfn omarchy-migrate-notify.service "$pkgdir/usr/lib/systemd/user/omarchy-update-user-notify.service"
   install -Dm644 default/systemd/user/omarchy-tailscale-receive.service "$pkgdir/usr/lib/systemd/user/omarchy-tailscale-receive.service"
+  if [[ -f default/systemd/user/omarchy-tailscale-bridge@.service ]]; then
+    install -Dm644 default/systemd/user/omarchy-tailscale-bridge@.service "$pkgdir/usr/lib/systemd/user/omarchy-tailscale-bridge@.service"
+  fi
+  if [[ -f default/systemd/user/omarchy-tailscale-bridge-receive@.service ]]; then
+    install -Dm644 default/systemd/user/omarchy-tailscale-bridge-receive@.service "$pkgdir/usr/lib/systemd/user/omarchy-tailscale-bridge-receive@.service"
+  fi
   install -Dm644 default/systemd/user/omarchy-fcitx5.service "$pkgdir/usr/lib/systemd/user/omarchy-fcitx5.service"
   install -Dm644 default/systemd/user/omarchy-crash-watch.service "$pkgdir/usr/lib/systemd/user/omarchy-crash-watch.service"
+  if [[ -f default/systemd/user/omarchy-browser-prewarm.service ]]; then
+    install -Dm644 default/systemd/user/omarchy-browser-prewarm.service "$pkgdir/usr/lib/systemd/user/omarchy-browser-prewarm.service"
+  fi
+  # Installing Steam (and a migration, where it already is) enables the
+  # watcher that maps games with a missing Linux build to Proton.
+  if [[ -f default/systemd/user/omarchy-steam-proton-fallback.service ]]; then
+    install -Dm644 default/systemd/user/omarchy-steam-proton-fallback.service "$pkgdir/usr/lib/systemd/user/omarchy-steam-proton-fallback.service"
+  fi
+  # First-run and a migration enable the timer that repaints the bar clock
+  # after a clock jump or a timezone change, so it ships wherever the source
+  # has it.
+  if [[ -f default/systemd/user/omarchy-clock-resync.timer ]]; then
+    install -Dm644 default/systemd/user/omarchy-clock-resync.service "$pkgdir/usr/lib/systemd/user/omarchy-clock-resync.service"
+    install -Dm644 default/systemd/user/omarchy-clock-resync.timer "$pkgdir/usr/lib/systemd/user/omarchy-clock-resync.timer"
+  fi
   # Holds WirePlumber at login until the session can open the cameras, so
   # libcamera finds them (omarchy-hw-wait-camera-access).
   if [[ -f default/systemd/user/wireplumber.service.d/10-omarchy-camera-access.conf ]]; then
     install -Dm644 default/systemd/user/wireplumber.service.d/10-omarchy-camera-access.conf "$pkgdir/usr/lib/systemd/user/wireplumber.service.d/10-omarchy-camera-access.conf"
+  fi
+  # Holds WirePlumber at login until SoundWire codecs finish enumerating, so
+  # PipeWire does not drop their ALSA UCM HiFi profile (omarchy-hw-wait-soundwire).
+  if [[ -f default/systemd/user/wireplumber.service.d/20-omarchy-soundwire.conf ]]; then
+    install -Dm644 default/systemd/user/wireplumber.service.d/20-omarchy-soundwire.conf "$pkgdir/usr/lib/systemd/user/wireplumber.service.d/20-omarchy-soundwire.conf"
   fi
   # First-run enables this unit, so it ships wherever the source has it.
   if [[ -f default/systemd/user/omarchy-brightness-keyboard-auto.service ]]; then
@@ -338,6 +372,11 @@ package() {
   if [[ -f default/systemd/user/omarchy-thunderbolt-authorization.service ]]; then
     install -Dm644 default/systemd/user/omarchy-thunderbolt-authorization.service "$pkgdir/usr/lib/systemd/user/omarchy-thunderbolt-authorization.service"
   fi
+  # Tells the user after a snapshot restore or a boot loader switch; newer
+  # omarchy trees only.
+  if [[ -f default/systemd/user/omarchy-boot-notify.service ]]; then
+    install -Dm644 default/systemd/user/omarchy-boot-notify.service "$pkgdir/usr/lib/systemd/user/omarchy-boot-notify.service"
+  fi
   # Marks app.slice (and only app.slice) as a systemd-oomd kill candidate, so
   # memory pressure costs one app scope instead of the compositor session.
   # Thresholds live in etc/systemd/oomd.conf.d/10-omarchy.conf. Both this and
@@ -346,6 +385,9 @@ package() {
   if (( ! legacy_aarch64 )); then
     install -Dm644 default/systemd/user/app.slice.d/10-oomd.conf "$pkgdir/usr/lib/systemd/user/app.slice.d/10-oomd.conf"
     install -Dm644 default/systemd/zram-generator.conf.d/90-omarchy.conf "$pkgdir/usr/lib/systemd/zram-generator.conf.d/90-omarchy.conf"
+    if [[ -f default/systemd/system/omarchy-high-memory.service ]]; then
+      install -Dm644 default/systemd/system/omarchy-high-memory.service "$pkgdir/usr/lib/systemd/system/omarchy-high-memory.service"
+    fi
   fi
   # Older release pins still configure locate through install/config/locate.sh.
   if [[ -f default/systemd/system/plocate-updatedb.service.d/10-omarchy.conf ]]; then
@@ -378,8 +420,25 @@ package() {
   install -d "$pkgdir/etc"
   cp -a etc/. "$pkgdir/etc/"
   # omacom/omarchy#13362 moves the HOOKS baseline into its own drop-in.
-  [[ ! -f $pkgdir/etc/mkinitcpio.conf.d/00-omarchy-hooks.conf ]] ||
+  # omarchy-mac-boot depends on omarchy-mkinitcpio-hooks-baseline once it
+  # drops its own Plymouth fragment, so advertise it whenever the baseline
+  # drop-in is packaged.
+  if [[ -f $pkgdir/etc/mkinitcpio.conf.d/00-omarchy-hooks.conf ]]; then
     backup+=('etc/mkinitcpio.conf.d/00-omarchy-hooks.conf')
+    provides+=('omarchy-mkinitcpio-hooks-baseline')
+  fi
+  # The login screen's PAM services, in sources with the Omarchy login screen:
+  # the greeter's (greetd's stack plus the boot splash's progress cleanup), and
+  # its sessions' (greetd's stack after the session type logind records).
+  local pam_service
+  for pam_service in etc/pam.d/greetd-greeter etc/pam.d/omarchy-login; do
+    [[ ! -f $pkgdir/$pam_service ]] || backup+=("$pam_service")
+  done
+  # Sources from before greetd replaced SDDM still ship its drop-ins.
+  local sddm_conf
+  for sddm_conf in etc/sddm.conf.d/10-theme.conf etc/sddm.conf.d/10-wayland.conf; do
+    [[ ! -f $pkgdir/$sddm_conf ]] || backup+=("$sddm_conf")
+  done
   # Sources that answer ARP per interface ship this; keep local edits to it.
   [[ ! -f $pkgdir/etc/sysctl.d/90-omarchy-arp.conf ]] ||
     backup+=('etc/sysctl.d/90-omarchy-arp.conf')
@@ -531,13 +590,16 @@ EOF
   install -Dm644 default/snapper/root \
     "$pkgdir/etc/snapper/config-templates/omarchy"
 
-  # SDDM theme/session assets. These are static package-owned files; the
-  # installer only writes autologin.conf because that embeds the install user.
-  install -d -m 0755 "$pkgdir/usr/share/sddm/themes"
-  cp -a default/sddm/omarchy "$pkgdir/usr/share/sddm/themes/"
-  find "$pkgdir/usr/share/sddm/themes/omarchy" -type d -exec chmod 0755 {} +
-  find "$pkgdir/usr/share/sddm/themes/omarchy" -type f -exec chmod 0644 {} +
-  install -Dm644 default/sddm/hyprland.lua "$pkgdir/usr/share/sddm/hyprland.lua"
+  # SDDM theme/session assets, from sources before greetd and the Omarchy
+  # login screen replaced SDDM. Static package-owned files; the installer only
+  # wrote autologin.conf because that embeds the install user.
+  if [[ -d default/sddm ]]; then
+    install -d -m 0755 "$pkgdir/usr/share/sddm/themes"
+    cp -a default/sddm/omarchy "$pkgdir/usr/share/sddm/themes/"
+    find "$pkgdir/usr/share/sddm/themes/omarchy" -type d -exec chmod 0755 {} +
+    find "$pkgdir/usr/share/sddm/themes/omarchy" -type f -exec chmod 0644 {} +
+    install -Dm644 default/sddm/hyprland.lua "$pkgdir/usr/share/sddm/hyprland.lua"
+  fi
   install -Dm644 default/wayland-sessions/omarchy.desktop \
     "$pkgdir/usr/local/share/wayland-sessions/omarchy.desktop"
 
@@ -553,12 +615,14 @@ EOF
   # System font.
   install -Dm644 default/fonts/omarchy/omarchy.ttf "$pkgdir/usr/share/fonts/omarchy/omarchy.ttf"
 
-  # systemd system-sleep hook (lazy-unmounts gvfsd-fuse mounts before
-  # suspend/hibernate). The script also ships under /usr/share/omarchy/default
-  # via the default/** copy above; we additionally install it to the live
-  # systemd path so the hook fires.
+  # systemd system-sleep hooks (lazy-unmounts gvfsd-fuse mounts before
+  # suspend/hibernate, and records sleep drain telemetry). The scripts also
+  # ship under /usr/share/omarchy/default via the default/** copy above; we
+  # additionally install them to the live systemd path so the hooks fire.
   install -Dm755 default/systemd/system-sleep/unmount-fuse \
     "$pkgdir/usr/lib/systemd/system-sleep/unmount-fuse"
+  install -Dm755 default/systemd/system-sleep/omarchy-sleep-stats \
+    "$pkgdir/usr/lib/systemd/system-sleep/omarchy-sleep-stats"
 
   # Pacman platform guard: refuses packages tagged for another hardware
   # platform. It ships here, not in omarchy, so it is resident before the

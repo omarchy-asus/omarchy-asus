@@ -23,6 +23,7 @@ unset_tokens=()
 for v in "${TOKENS[@]}"; do unset_tokens+=(-u "$v"); done
 
 # check_workflow <file> <docker runs/steps of ci/build-recipe> <steps of ci/kernel-lock>
+# (build-pr.yml: the matrix build, the kernel and the modules after it)
 check_workflow() {
 local WF=$W/.github/workflows/$1 want=$2 want_lock=$3 n=$1 runs checkouts nsteps nbad
 echo "== $n"
@@ -92,7 +93,7 @@ read -r nsteps nbad < <(awk '
 expect "g: $want_lock step(s) run ci/kernel-lock" "$nsteps" "$want_lock"
 expect "g: no GH_TOKEN/GITHUB_TOKEN/github.token in those steps" "$nbad" 0
 }
-check_workflow build-pr.yml 2 2
+check_workflow build-pr.yml 3 2
 check_workflow release.yml 2 3
 # A new workflow that runs ci/build-recipe has to be added above.
 expect "every workflow that runs ci/build-recipe is checked here" \

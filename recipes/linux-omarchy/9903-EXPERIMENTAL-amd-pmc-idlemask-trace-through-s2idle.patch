@@ -28,24 +28,75 @@ With pm_debug_messages at 0 nothing changes.
 
 Tracked in omarchy-asus #353 (refs #249).
 ---
---- /dev/null
-+++ b/include/linux/platform_data/x86/amd-pmc.h
-@@ -0,0 +1,12 @@
-+/* SPDX-License-Identifier: GPL-2.0 */
-+#ifndef _PLATFORM_DATA_X86_AMD_PMC_H
-+#define _PLATFORM_DATA_X86_AMD_PMC_H
-+
+ drivers/gpu/drm/amd/amdgpu/amdgpu_device.c | 27 +++++++++++++++++++
+ drivers/platform/x86/amd/pmc/pmc.c         | 30 ++++++++++++++++++++++
+ include/linux/platform_data/x86/amd-pmc.h  | 12 +++++++++
+ 3 files changed, 69 insertions(+)
+
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_device.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_device.c
+index 4d28ab0bb..afd4eccc3 100644
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_device.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_device.c
+@@ -48,6 +48,8 @@
+ #include <linux/vgaarb.h>
+ #include <linux/vga_switcheroo.h>
+ #include <linux/efi.h>
++#include <linux/platform_data/x86/amd-pmc.h>
++#include <linux/suspend.h>
+ #include "amdgpu.h"
+ #include "amdgpu_trace.h"
+ #include "amdgpu_i2c.h"
+@@ -4604,6 +4606,27 @@ static void amdgpu_vm_flush_entities(struct amdgpu_device *adev)
+ 	}
+ }
+ 
 +/*
-+ * EXPERIMENTAL: log the SMU idlemask at a stage of an s2idle, only while
-+ * /sys/power/pm_debug_messages is on. Callers outside amd_pmc look it up
-+ * with symbol_get(), so they do not need amd_pmc loaded.
++ * EXPERIMENTAL: log the SMU idlemask through amd_pmc at a stage of an s2idle,
++ * only with pm_debug_messages on. amd_pmc is optional: look it up at run time.
 + */
-+void amd_pmc_trace_idlemask(const char *stage);
++static void amdgpu_device_trace_idlemask(struct amdgpu_device *adev,
++					 const char *stage)
++{
++#if IS_ENABLED(CONFIG_AMD_PMC) && defined(CONFIG_PM_SLEEP_DEBUG)
++	void (*trace)(const char *stage);
 +
-+#endif /* _PLATFORM_DATA_X86_AMD_PMC_H */
++	if (!adev->in_s0ix || !pm_debug_messages_should_print())
++		return;
++
++	trace = symbol_get(amd_pmc_trace_idlemask);
++	if (trace) {
++		trace(stage);
++		symbol_put(amd_pmc_trace_idlemask);
++	}
++#endif
++}
++
+ /**
+  * amdgpu_device_suspend - initiate device suspend
+  *
+@@ -4650,6 +4673,8 @@ int amdgpu_device_suspend(struct drm_device *dev, bool notify_clients)
+ 	if (r)
+ 		goto unwind_smartshift;
+ 
++	amdgpu_device_trace_idlemask(adev, "amdgpu-display");
++
+ 	amdgpu_amdkfd_suspend(adev, !amdgpu_sriov_vf(adev) && !adev->in_runpm);
+ 	r = amdgpu_userq_suspend(adev);
+ 	if (r)
+@@ -4667,6 +4692,8 @@ int amdgpu_device_suspend(struct drm_device *dev, bool notify_clients)
+ 	if (r)
+ 		goto unwind_evict;
+ 
++	amdgpu_device_trace_idlemask(adev, "amdgpu-ip");
++
+ 	if (amdgpu_sriov_vf(adev))
+ 		amdgpu_virt_release_full_gpu(adev, false);
+ 
+diff --git a/drivers/platform/x86/amd/pmc/pmc.c b/drivers/platform/x86/amd/pmc/pmc.c
+index 67731cd7c..ef8c454fe 100644
 --- a/drivers/platform/x86/amd/pmc/pmc.c
 +++ b/drivers/platform/x86/amd/pmc/pmc.c
-@@ -23,6 +23,7 @@
+@@ -24,6 +24,7 @@
  #include <linux/module.h>
  #include <linux/pci.h>
  #include <linux/platform_device.h>
@@ -53,7 +104,7 @@ Tracked in omarchy-asus #353 (refs #249).
  #include <linux/rtc.h>
  #include <linux/serio.h>
  #include <linux/suspend.h>
-@@ -505,6 +506,31 @@
+@@ -506,6 +507,31 @@ static int amd_pmc_idlemask_show(struct seq_file *s, void *unused)
  }
  DEFINE_SHOW_ATTRIBUTE(amd_pmc_idlemask);
  
@@ -85,7 +136,7 @@ Tracked in omarchy-asus #353 (refs #249).
  static void amd_pmc_dbgfs_unregister(struct amd_pmc_dev *dev)
  {
  	debugfs_remove_recursive(dev->dbgfs_dir);
-@@ -788,12 +814,16 @@
+@@ -777,12 +803,16 @@ static void amd_pmc_s2idle_prepare(void)
  		}
  	}
  
@@ -102,68 +153,21 @@ Tracked in omarchy-asus #353 (refs #249).
  	rc = amd_stb_write(pdev, AMD_PMC_STB_S2IDLE_PREPARE);
  	if (rc)
  		dev_err(pdev->dev, "error writing to STB: %d\n", rc);
-@@ -970,6 +1000,7 @@
- 	pci_dev_put(dev->rdev);
- 	if (IS_ENABLED(CONFIG_AMD_MP2_STB))
- 		amd_mp2_stb_deinit(dev);
-+	dev->regbase = NULL;
- }
- 
- static const struct acpi_device_id amd_pmc_acpi_ids[] = {
---- a/drivers/gpu/drm/amd/amdgpu/amdgpu_device.c
-+++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_device.c
-@@ -48,6 +48,8 @@
- #include <linux/vgaarb.h>
- #include <linux/vga_switcheroo.h>
- #include <linux/efi.h>
-+#include <linux/platform_data/x86/amd-pmc.h>
-+#include <linux/suspend.h>
- #include "amdgpu.h"
- #include "amdgpu_trace.h"
- #include "amdgpu_i2c.h"
-@@ -4643,6 +4645,27 @@
- 	}
- }
- 
+diff --git a/include/linux/platform_data/x86/amd-pmc.h b/include/linux/platform_data/x86/amd-pmc.h
+new file mode 100644
+index 000000000..380571504
+--- /dev/null
++++ b/include/linux/platform_data/x86/amd-pmc.h
+@@ -0,0 +1,12 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++#ifndef _PLATFORM_DATA_X86_AMD_PMC_H
++#define _PLATFORM_DATA_X86_AMD_PMC_H
++
 +/*
-+ * EXPERIMENTAL: log the SMU idlemask through amd_pmc at a stage of an s2idle,
-+ * only with pm_debug_messages on. amd_pmc is optional: look it up at run time.
++ * EXPERIMENTAL: log the SMU idlemask at a stage of an s2idle, only while
++ * /sys/power/pm_debug_messages is on. Callers outside amd_pmc look it up
++ * with symbol_get(), so they do not need amd_pmc loaded.
 + */
-+static void amdgpu_device_trace_idlemask(struct amdgpu_device *adev,
-+					 const char *stage)
-+{
-+#if IS_ENABLED(CONFIG_AMD_PMC) && defined(CONFIG_PM_SLEEP_DEBUG)
-+	void (*trace)(const char *stage);
++void amd_pmc_trace_idlemask(const char *stage);
 +
-+	if (!adev->in_s0ix || !pm_debug_messages_should_print())
-+		return;
-+
-+	trace = symbol_get(amd_pmc_trace_idlemask);
-+	if (trace) {
-+		trace(stage);
-+		symbol_put(amd_pmc_trace_idlemask);
-+	}
-+#endif
-+}
-+
- /**
-  * amdgpu_device_suspend - initiate device suspend
-  *
-@@ -4687,6 +4710,8 @@
- 	if (r)
- 		goto unwind_smartshift;
- 
-+	amdgpu_device_trace_idlemask(adev, "amdgpu-display");
-+
- 	amdgpu_amdkfd_suspend(adev, !amdgpu_sriov_vf(adev) && !adev->in_runpm);
- 	r = amdgpu_userq_suspend(adev);
- 	if (r)
-@@ -4704,6 +4729,8 @@
- 	if (r)
- 		goto unwind_evict;
- 
-+	amdgpu_device_trace_idlemask(adev, "amdgpu-ip");
-+
- 	if (amdgpu_sriov_vf(adev))
- 		amdgpu_virt_release_full_gpu(adev, false);
- 
++#endif /* _PLATFORM_DATA_X86_AMD_PMC_H */

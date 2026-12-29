@@ -14,7 +14,7 @@ diff --git a/src/nvidia/arch/nvalloc/unix/include/nv-priv.h b/src/nvidia/arch/nv
 diff --git a/src/nvidia/arch/nvalloc/unix/include/osapi.h b/src/nvidia/arch/nvalloc/unix/include/osapi.h
 --- a/src/nvidia/arch/nvalloc/unix/include/osapi.h
 +++ b/src/nvidia/arch/nvalloc/unix/include/osapi.h
-@@ -185,6 +185,7 @@
+@@ -184,6 +184,7 @@
  NV_STATUS  os_ref_dynamic_power     (nv_state_t *, nv_dynamic_power_mode_t);
  void       os_unref_dynamic_power   (nv_state_t *, nv_dynamic_power_mode_t);
  void       RmHandleDisplayChange    (nvidia_stack_t *, nv_state_t *);
@@ -92,7 +92,7 @@ diff --git a/src/nvidia/arch/nvalloc/unix/src/dynamic-power.c b/src/nvidia/arch/
      return status;
  }
  
-@@ -1462,6 +1480,65 @@
+@@ -1475,6 +1493,65 @@
      }
  }
  
@@ -161,7 +161,7 @@ diff --git a/src/nvidia/arch/nvalloc/unix/src/dynamic-power.c b/src/nvidia/arch/
 diff --git a/src/nvidia/arch/nvalloc/unix/src/osapi.c b/src/nvidia/arch/nvalloc/unix/src/osapi.c
 --- a/src/nvidia/arch/nvalloc/unix/src/osapi.c
 +++ b/src/nvidia/arch/nvalloc/unix/src/osapi.c
-@@ -6197,13 +6197,18 @@
+@@ -5657,13 +5657,18 @@
          if (pGpu != NULL)
          {
              nv_state_t *nv = NV_GET_NV_STATE(pGpu);

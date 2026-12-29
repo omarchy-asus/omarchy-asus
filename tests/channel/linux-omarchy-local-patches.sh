@@ -6,7 +6,7 @@
 #   2. 0808 (#185): the patch applies at fuzz 0 to asus-wmi.c's hibernate/resume
 #      callbacks as 0800 and 0803 leave them (tests/channel/fixtures), and
 #      asus_hotk_restore() then writes the thermal policy and fan curves back.
-#      Online, it also checks the fixture against v7.2.8's real file.
+#      Online, it also checks the fixture against v7.3.11's real file.
 set -u
 W=$(cd "$(dirname "$0")/../.." && pwd)
 R=$W/recipes/linux-omarchy
@@ -40,7 +40,7 @@ grep -q '^patch 0808-platform-x86-asus-wmi-restore-thermal-policy-after-hibernat
 
 # ------------------------------------------------------------- 2. 0808 applies
 P=$R/0808-platform-x86-asus-wmi-restore-thermal-policy-after-hibernation.patch
-FX=$W/tests/channel/fixtures/asus-wmi-7.2.8-pm-callbacks.c
+FX=$W/tests/channel/fixtures/asus-wmi-7.3.11-pm-callbacks.c
 F=drivers/platform/x86/asus-wmi.c
 check_0808() { # tree: applies 0808 to $tree/$F and checks the result
   (
@@ -65,21 +65,21 @@ check_0808 "$T/fx" && ok "0808 applies at fuzz 0 to the fixture; restore writes 
   bad "0808 against the fixture"
 # Online: the same against the real file, and the fixture still matches it.
 mkdir -p "$T/k/${F%/*}"
-if curl -sfL --max-time 30 -o "$T/k/$F" "https://raw.githubusercontent.com/gregkh/linux/v7.2.8/$F"; then
+if curl -sfL --max-time 30 -o "$T/k/$F" "https://raw.githubusercontent.com/gregkh/linux/v7.3.11/$F"; then
   (
     cd "$T/k" || exit 1
     git init -q . || exit 1
     for p in 0800-platform-updates 0803-acpi-battery-hook-api-acpi-prefix; do
-      git apply --include="$F" "$R/$p.patch" || { echo "FAIL: $p does not apply to v7.2.8's $F"; exit 1; }
+      git apply --include="$F" "$R/$p.patch" || { echo "FAIL: $p does not apply to v7.3.11's $F"; exit 1; }
     done
-  ) || bad "0800/0803 against v7.2.8's $F"
+  ) || bad "0800/0803 against v7.3.11's $F"
   s=$(grep -n '^/\* Platform driver - hibernate/resume callbacks' "$T/k/$F" | cut -d: -f1)
   e=$(grep -n '^static const struct dev_pm_ops asus_pm_ops' "$T/k/$F" | cut -d: -f1)
   cmp -s <(sed -n "$((s - 1)),$((e + 5))p" "$T/k/$F") <(grep -v '^// ' "$FX") &&
-    ok "the fixture matches v7.2.8 + 0800/0803" || bad "the fixture no longer matches v7.2.8 + 0800/0803"
-  check_0808 "$T/k" && ok "0808 applies at fuzz 0 to the full file too" || bad "0808 against v7.2.8's $F"
+    ok "the fixture matches v7.3.11 + 0800/0803" || bad "the fixture no longer matches v7.3.11 + 0800/0803"
+  check_0808 "$T/k" && ok "0808 applies at fuzz 0 to the full file too" || bad "0808 against v7.3.11's $F"
 else
-  echo "skip: no network: the fixture was not compared with v7.2.8's $F"
+  echo "skip: no network: the fixture was not compared with v7.3.11's $F"
 fi
 
 ((fails == 0)) && echo "all passed" || { echo "$fails failed"; exit 1; }
