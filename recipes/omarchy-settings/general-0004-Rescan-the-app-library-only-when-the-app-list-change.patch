@@ -15,6 +15,12 @@ app-search-test.sh gains three assertions that fail on v4.0.2 and pass here.
 
 Backport to v4.5.0-rc2: app-search-test.sh no longer reads source text (omacom/omarchy#16334), so upstream's source-text check for this change is left out; the change is AppLibrary.qml alone.
 
+Backport to v4.6.3: upstream renamed the hidden-entries scan to
+desktopEntryScan, which also reads each entry's dock click mode, and
+queues a rescan asked for mid-scan (refreshDesktopEntries); the key
+check now guards that call. An edit that changes only an entry's dock
+click mode waits for the next change to the key.
+
 Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_01LRgA37opxda4K7XSxPi4BE
 
@@ -26,10 +32,10 @@ which throttled the rescan on launcher open instead.
  1 file changed, 23 insertions(+)
 
 diff --git a/shell/services/AppLibrary.qml b/shell/services/AppLibrary.qml
-index 061fc269c..e008c12ae 100644
+index 033ab148..5731dba1 100644
 --- a/shell/services/AppLibrary.qml
 +++ b/shell/services/AppLibrary.qml
-@@ -269,9 +269,31 @@ Item {
+@@ -438,9 +438,31 @@ Item {
      onTriggered: root.closeLaunchFeedback(root.launchSerial)
    }
  
@@ -58,17 +64,14 @@ index 061fc269c..e008c12ae 100644
 +      var key = root.computeDesktopAppsKey()
 +      if (key === root.desktopAppsKey) return
 +      root.desktopAppsKey = key
-       hiddenEntryScan.running = true
+       root.refreshDesktopEntries()
        iconIndexDebounce.restart()
        root.appsChanged()
-@@ -279,6 +301,7 @@ Item {
+@@ -448,6 +470,7 @@ Item {
    }
  
    Component.onCompleted: {
 +    root.desktopAppsKey = root.computeDesktopAppsKey()
-     hiddenEntryScan.running = true
+     desktopEntryScan.running = true
      iconIndexScan.running = true
    }
--- 
-2.56.0
-

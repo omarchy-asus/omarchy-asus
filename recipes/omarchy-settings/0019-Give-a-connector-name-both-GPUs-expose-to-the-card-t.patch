@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: rdoupe
 Date: Sun, 18 Oct 2026 04:02:19 -0400
-Subject: [PATCH 19/24] Give a connector name both GPUs expose to the card that
+Subject: [PATCH 13/21] Give a connector name both GPUs expose to the card that
  has it connected
 
 On a hybrid laptop both cards can expose a connector with the same name (DP-1

@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: rdoupe
 Date: Sun, 18 Oct 2026 04:53:47 -0400
-Subject: [PATCH 21/24] Remove the NVIDIA drop-in only when it is the one
+Subject: [PATCH 15/21] Remove the NVIDIA drop-in only when it is the one
  Omarchy wrote
 
 On a hybrid machine the migration deleted /etc/mkinitcpio.conf.d/nvidia.conf

@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: rdoupe
 Date: Sat, 24 Oct 2026 13:14:30 -0400
-Subject: [PATCH 26/26] Keep the NVIDIA GPU asleep while apps start on hybrids
+Subject: [PATCH 19/21] Keep the NVIDIA GPU asleep while apps start on hybrids
 
 The open NVIDIA driver resumes a runtime-suspended GPU for every call
 into it, even one that only asks which GPUs exist. On a hybrid laptop
@@ -49,23 +49,28 @@ f1a38066 on asus/v4-5-0-rc1, squashed.
 
 Backport to v4.5.0-rc2: upstream dropped the source-text checks in app-search-test.sh and the installer grep in desktop-entry-launch-test.sh (omacom/omarchy#16334); the launch test keeps the launcher argument.
 
+Backport to v4.6.3: upstream's AppLibrary now starts entries with
+Util.execArgv, so omarchy-launch-desktop-entry goes in its argument
+list; default/bash/envs gained the herdr Wayland block, and ours follows
+it. Upstream removed hw-nvidia-test.sh (omacom/omarchy#19904), so our
+cases there went.
+
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---
  bin/omarchy-install-gaming-steam          |   2 +-
- bin/omarchy-launch-all-gpus               |  20 +++
- bin/omarchy-launch-desktop-entry          |  77 ++++++++++++
+ bin/omarchy-launch-all-gpus               |  20 ++++
+ bin/omarchy-launch-desktop-entry          |  77 +++++++++++++++
  default/bash/envs                         |   9 ++
  default/hypr/autostart.lua                |   9 +-
- default/hypr/desktop-gpu-pins.lua         |  75 ++++++++++++
+ default/hypr/desktop-gpu-pins.lua         |  75 +++++++++++++++
  default/hypr/nvidia.lua                   |   5 +-
  default/hypr/omarchy.lua                  |   1 +
- migrations/1792823623.sh                  |  11 ++
+ migrations/1792823623.sh                  |  11 +++
  migrations/1793053364.sh                  |  10 ++
  shell/services/AppLibrary.qml             |   4 +-
  test/shell.d/desktop-entry-launch-test.sh |   8 +-
- test/shell.d/hw-nvidia-test.sh            | 142 +++++++++++++++++++---
- test/shell.d/launch-all-gpus-test.sh      | 108 ++++++++++++++++
- 14 files changed, 458 insertions(+), 23 deletions(-)
+ test/shell.d/launch-all-gpus-test.sh      | 108 ++++++++++++++++++++++
+ 13 files changed, 332 insertions(+), 7 deletions(-)
  create mode 100755 bin/omarchy-launch-all-gpus
  create mode 100755 bin/omarchy-launch-desktop-entry
  create mode 100644 default/hypr/desktop-gpu-pins.lua
@@ -74,7 +79,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
  create mode 100755 test/shell.d/launch-all-gpus-test.sh
 
 diff --git a/bin/omarchy-install-gaming-steam b/bin/omarchy-install-gaming-steam
-index 6837878b9..cc2d2d25d 100755
+index 6837878b..cc2d2d25 100755
 --- a/bin/omarchy-install-gaming-steam
 +++ b/bin/omarchy-install-gaming-steam
 @@ -20,4 +20,4 @@ omarchy-lifecycle-dispatch post-install steam
@@ -85,7 +90,7 @@ index 6837878b9..cc2d2d25d 100755
 +setsid uwsm-app -- omarchy-launch-desktop-entry steam >/dev/null 2>&1 &
 diff --git a/bin/omarchy-launch-all-gpus b/bin/omarchy-launch-all-gpus
 new file mode 100755
-index 000000000..69736bfc5
+index 00000000..69736bfc
 --- /dev/null
 +++ b/bin/omarchy-launch-all-gpus
 @@ -0,0 +1,20 @@
@@ -111,7 +116,7 @@ index 000000000..69736bfc5
 +exec env -u VK_LOADER_DRIVERS_DISABLE -u __EGL_VENDOR_LIBRARY_FILENAMES "$@"
 diff --git a/bin/omarchy-launch-desktop-entry b/bin/omarchy-launch-desktop-entry
 new file mode 100755
-index 000000000..8ecce1bca
+index 00000000..8ecce1bc
 --- /dev/null
 +++ b/bin/omarchy-launch-desktop-entry
 @@ -0,0 +1,77 @@
@@ -193,11 +198,11 @@ index 000000000..8ecce1bca
 +
 +exec gtk-launch "$desktop_id"
 diff --git a/default/bash/envs b/default/bash/envs
-index ac608cb70..fccd5fcb9 100644
+index 7db58555..dcee528a 100644
 --- a/default/bash/envs
 +++ b/default/bash/envs
-@@ -28,6 +28,15 @@ if [ -z "${LANG:-}" ]; then
-     LC_IDENTIFICATION
+@@ -40,6 +40,15 @@ if [[ ${HERDR_ENV:-} == 1 && -z ${WAYLAND_DISPLAY:-} ]]; then
+   unset _omarchy_wayland
  fi
  
 +# On a hybrid laptop Hyprland keeps NVIDIA's Vulkan driver and EGL vendor out of
@@ -213,11 +218,11 @@ index ac608cb70..fccd5fcb9 100644
    *":$HOME/.local/bin:"*) ;;
    *) export PATH="$PATH:$HOME/.local/bin" ;;
 diff --git a/default/hypr/autostart.lua b/default/hypr/autostart.lua
-index d1529d712..1c4da2201 100644
+index dda44b7c..e4de6728 100644
 --- a/default/hypr/autostart.lua
 +++ b/default/hypr/autostart.lua
-@@ -9,7 +9,14 @@ hl.on("hyprland.start", function()
- 
+@@ -1,7 +1,14 @@
+ hl.on("hyprland.start", function()
    -- Slow app launch fix -- set systemd and D-Bus activation vars before
    -- starting session services.
 -  hl.exec_cmd("dbus-update-activation-environment --systemd --all")
@@ -234,7 +239,7 @@ index d1529d712..1c4da2201 100644
    hl.exec_cmd("omarchy-provision-first-run")
 diff --git a/default/hypr/desktop-gpu-pins.lua b/default/hypr/desktop-gpu-pins.lua
 new file mode 100644
-index 000000000..0b13ecfb9
+index 00000000..0b13ecfb
 --- /dev/null
 +++ b/default/hypr/desktop-gpu-pins.lua
 @@ -0,0 +1,75 @@
@@ -314,10 +319,10 @@ index 000000000..0b13ecfb9
 +end
 +hl.omarchy_desktop_gpu_pins = true
 diff --git a/default/hypr/nvidia.lua b/default/hypr/nvidia.lua
-index 2349195f0..3d48c61bf 100644
+index 115a1da5..1b60686e 100644
 --- a/default/hypr/nvidia.lua
 +++ b/default/hypr/nvidia.lua
-@@ -58,6 +58,7 @@ if o.shell_succeeds(o.shell_quote(nvidia)) then
+@@ -65,6 +65,7 @@ if o.shell_succeeds(o.shell_quote(nvidia)) then
    -- VA-API/GLX drivers globally breaks Chromium-based browsers (black video).
    -- Only apply those when NVIDIA actually drives the display.
    local nvidia_is_display = o.shell_succeeds(o.shell_quote(nvidia_display))
@@ -325,7 +330,7 @@ index 2349195f0..3d48c61bf 100644
    if o.shell_succeeds(o.shell_quote(nvidia_gsp)) then
      hl.env("NVD_BACKEND", "direct")
      -- An iGPU that is a non-VGA display controller (AMD Krackan) has no
-@@ -66,10 +67,12 @@ if o.shell_succeeds(o.shell_quote(nvidia)) then
+@@ -73,10 +74,12 @@ if o.shell_succeeds(o.shell_quote(nvidia)) then
      -- wakes the dGPU for every video and keeps it awake for any GLX app (the
      -- Steam client). Games ask for the dGPU themselves: DXVK picks it, and
      -- native OpenGL games run with PRIME render offload (prime-run).
@@ -340,7 +345,7 @@ index 2349195f0..3d48c61bf 100644
      hl.env("NVD_BACKEND", "egl")
      if nvidia_is_display then
 diff --git a/default/hypr/omarchy.lua b/default/hypr/omarchy.lua
-index ea5c85d6d..4ee8c93b6 100644
+index e3a894ed..1f8b0912 100644
 --- a/default/hypr/omarchy.lua
 +++ b/default/hypr/omarchy.lua
 @@ -1,6 +1,7 @@
@@ -353,7 +358,7 @@ index ea5c85d6d..4ee8c93b6 100644
  -- Use Omarchy defaults, but don't edit these directly.
 diff --git a/migrations/1792823623.sh b/migrations/1792823623.sh
 new file mode 100644
-index 000000000..69e1e0d99
+index 00000000..69e1e0d9
 --- /dev/null
 +++ b/migrations/1792823623.sh
 @@ -0,0 +1,11 @@
@@ -370,7 +375,7 @@ index 000000000..69e1e0d99
 +fi
 diff --git a/migrations/1793053364.sh b/migrations/1793053364.sh
 new file mode 100644
-index 000000000..264695cf9
+index 00000000..264695cf
 --- /dev/null
 +++ b/migrations/1793053364.sh
 @@ -0,0 +1,10 @@
@@ -385,26 +390,26 @@ index 000000000..264695cf9
 +  echo "Reboot so a monitor plugged into the NVIDIA GPU's ports appears."
 +fi
 diff --git a/shell/services/AppLibrary.qml b/shell/services/AppLibrary.qml
-index 66f399f52..061fc269c 100644
+index 64723b6d..033ab148 100644
 --- a/shell/services/AppLibrary.qml
 +++ b/shell/services/AppLibrary.qml
-@@ -89,8 +89,10 @@ Item {
+@@ -144,8 +144,10 @@ Item {
      // Start gtk-launch inside a scope under app-graphical.slice so apps do not
      // inherit wayland-wm@.service. Keeping gtk-launch as the desktop-entry
      // resolver supports IDs with spaces and entries that UWSM rejects.
 +    // omarchy-launch-desktop-entry runs it, giving a game or game launcher
 +    // every GPU on a hybrid laptop.
      // Keep the .desktop suffix or ids like org.telegram.desktop won't resolve.
--    Util.execDetached("uwsm-app -- gtk-launch " + Util.shellQuote(id + ".desktop"))
-+    Util.execDetached("uwsm-app -- omarchy-launch-desktop-entry " + Util.shellQuote(id + ".desktop"))
+-    Util.execArgv(["uwsm-app", "--", "gtk-launch", "--", id + ".desktop"])
++    Util.execArgv(["uwsm-app", "--", "omarchy-launch-desktop-entry", id + ".desktop"])
    }
  
    // The command a terminal entry runs, without the field codes it leaves for a
 diff --git a/test/shell.d/desktop-entry-launch-test.sh b/test/shell.d/desktop-entry-launch-test.sh
-index 62d61f2a9..c1bb750d9 100644
+index 465d38c6..a1cb0e30 100644
 --- a/test/shell.d/desktop-entry-launch-test.sh
 +++ b/test/shell.d/desktop-entry-launch-test.sh
-@@ -60,12 +60,13 @@ wait_for_launch() {
+@@ -64,12 +64,13 @@ wait_for_launch() {
  assert_detached_installer_launch() {
    local script="$1"
    local desktop_id="$2"
@@ -420,189 +425,19 @@ index 62d61f2a9..c1bb750d9 100644
    pass "$script detaches its scoped desktop-entry launch"
  }
  
-@@ -73,7 +74,8 @@ assert_detached_installer_launch omarchy-install-editor-emacs emacsclient
- assert_detached_installer_launch omarchy-install-editor-vscode code
+@@ -78,7 +79,8 @@ assert_detached_installer_launch omarchy-install-editor-vscode code
  assert_detached_installer_launch omarchy-install-editor-zed dev.zed.Zed
+ assert_detached_installer_launch omarchy-install-gaming-epic epic-games-launcher
  assert_detached_installer_launch omarchy-install-gaming-heroic heroic
 -assert_detached_installer_launch omarchy-install-gaming-steam steam
 +# Steam prefers the discrete GPU, which a hybrid laptop hides from plain launches.
 +assert_detached_installer_launch omarchy-install-gaming-steam steam omarchy-launch-desktop-entry
  
- bash "$ROOT/bin/omarchy-install-and-launch" "Example App" "alpha beta" "Disk Usage"
- presentation_command=$(<"$OMARCHY_TEST_PRESENTATION")
-diff --git a/test/shell.d/hw-nvidia-test.sh b/test/shell.d/hw-nvidia-test.sh
-index 37426149f..ae4d9ed6e 100755
---- a/test/shell.d/hw-nvidia-test.sh
-+++ b/test/shell.d/hw-nvidia-test.sh
-@@ -12,7 +12,8 @@ export OMARCHY_PCI_DEVICES_PATH="$tmp_dir/devices" OMARCHY_DRM_PATH="$tmp_dir/dr
- export HOME="$tmp_dir/home"
- mkdir -p "$HOME"
- 
--# Exit statuses, expected NVD_BACKEND/LIBVA/GLX values, then vendor:device:class[:boot_vga].
-+# Exit statuses, expected NVD_BACKEND/LIBVA/GLX/Vulkan-disable/EGL-vendors values, then
-+# vendor:device:class[:boot_vga].
- while IFS='|' read -r description nvidia gsp without_gsp display expected_env devices; do
-   rm -rf "$tmp_dir/devices" "$tmp_dir/by-path"
-   mkdir -p "$tmp_dir/devices" "$tmp_dir/by-path"
-@@ -42,27 +43,44 @@ while IFS='|' read -r description nvidia gsp without_gsp display expected_env de
- package.path = os.getenv("ROOT") .. "/?.lua;" .. package.path
- require("default.hypr.helpers")
- local env = {}
--hl = { env = function(key, value) env[key] = value end }
-+hl = { env = function(key, value) env[key] = value end, on = function() end, exec_cmd = function() end,
-+  dsp = { exec_cmd = function(command) return command end } }
-+require("default.hypr.desktop-gpu-pins")
- require("default.hypr.nvidia")
--print(table.concat({ env.NVD_BACKEND or "-", env.LIBVA_DRIVER_NAME or "-", env.__GLX_VENDOR_LIBRARY_NAME or "-" }, " "))
-+-- Hyprland's own environment (its renderer loads the EGL vendors from it) never
-+-- carries the pins.
-+if env.VK_LOADER_DRIVERS_DISABLE or env.__EGL_VENDOR_LIBRARY_FILENAMES or env.OMARCHY_DESKTOP_GPU_PINS then
-+  print("pins set for Hyprland itself")
-+end
-+-- What it starts does: run a key binding's command and read its environment.
-+local pipe = io.popen(hl.dsp.exec_cmd(
-+  [[printf '%s|%s|%s' "${VK_LOADER_DRIVERS_DISABLE:--}" "${__EGL_VENDOR_LIBRARY_FILENAMES:--}" "${OMARCHY_DESKTOP_GPU_PINS:-}"]]))
-+local vk, egl, named = pipe:read("*a"):match("^(.-)|(.-)|(.*)$")
-+pipe:close()
-+egl = egl:gsub("/usr/share/glvnd/egl_vendor.d/", "")
-+print(table.concat({ env.NVD_BACKEND or "-", env.LIBVA_DRIVER_NAME or "-", env.__GLX_VENDOR_LIBRARY_NAME or "-",
-+  vk, egl }, " "))
-+-- The pins are named for bash and autostart.lua exactly when they are set.
-+local pinned = named == "VK_LOADER_DRIVERS_DISABLE __EGL_VENDOR_LIBRARY_FILENAMES" and o.desktop_gpu_pins ~= nil
-+if pinned ~= (vk ~= "-") then print("pins named wrongly") end
- LUA
-   )
-   [[ $actual_env == "$expected_env" ]] || fail "$description: driver environment" "expected $expected_env, got $actual_env"
-   pass "$description"
- done <<'CASES'
--AMD only|1|1|1|1|- - -|0x1002:0x15e7:0x030000:1
--NVIDIA audio only|1|1|1|0|- - -|0x10de:0x228e:0x040300
--No PCI devices|1|1|1|0|- - -|
--Turing (first GSP)|0|0|1|0|direct nvidia nvidia|0x10de:0x1f91:0x030000
--Volta (last without GSP)|0|1|0|0|egl - nvidia|0x10de:0x1d81:0x030000
--Maxwell (first 580xx)|0|1|0|0|egl - nvidia|0x10de:0x1340:0x030000
--Kepler (unsupported)|0|1|1|0|- - -|0x10de:0x1004:0x030000
--AMD display with Ampere offload|0|0|1|1|direct - -|0x1002:0x15bf:0x030000:1 0x10de:0x25ac:0x030200:0
--Intel display with Maxwell offload|0|1|0|1|egl - -|0x8086:0x46a6:0x030000:1 0x10de:0x1340:0x030000:0
--NVIDIA display with inactive iGPU|0|0|1|0|direct nvidia nvidia|0x1002:0x15bf:0x030000:0 0x10de:0x2c02:0x030000:1
--Hybrid without boot_vga|0|0|1|0|direct nvidia nvidia|0x1002:0x15e7:0x030000 0x10de:0x2560:0x030200
--Non-VGA AMD display with Blackwell VGA offload|0|0|1|0|direct - -|0x1002:0x1114:0x038000 0x10de:0x2d59:0x030000:0
--Non-VGA AMD display with Ampere 3D offload|0|0|1|0|direct nvidia nvidia|0x1002:0x1114:0x038000 0x10de:0x25ac:0x030200
-+AMD only|1|1|1|1|- - - - -|0x1002:0x15e7:0x030000:1
-+NVIDIA audio only|1|1|1|0|- - - - -|0x10de:0x228e:0x040300
-+No PCI devices|1|1|1|0|- - - - -|
-+Turing (first GSP)|0|0|1|0|direct nvidia nvidia - -|0x10de:0x1f91:0x030000
-+Volta (last without GSP)|0|1|0|0|egl - nvidia - -|0x10de:0x1d81:0x030000
-+Maxwell (first 580xx)|0|1|0|0|egl - nvidia - -|0x10de:0x1340:0x030000
-+Kepler (unsupported)|0|1|1|0|- - - - -|0x10de:0x1004:0x030000
-+AMD display with Ampere offload|0|0|1|1|direct - - *nvidia* 50_mesa.json|0x1002:0x15bf:0x030000:1 0x10de:0x25ac:0x030200:0
-+Intel display with Maxwell offload|0|1|0|1|egl - - - -|0x8086:0x46a6:0x030000:1 0x10de:0x1340:0x030000:0
-+NVIDIA display with inactive iGPU|0|0|1|0|direct nvidia nvidia - -|0x1002:0x15bf:0x030000:0 0x10de:0x2c02:0x030000:1
-+Hybrid without boot_vga|0|0|1|0|direct nvidia nvidia - -|0x1002:0x15e7:0x030000 0x10de:0x2560:0x030200
-+Non-VGA AMD display with Blackwell VGA offload|0|0|1|0|direct - - *nvidia* 50_mesa.json|0x1002:0x1114:0x038000 0x10de:0x2d59:0x030000:0
-+Non-VGA AMD display with Ampere 3D offload|0|0|1|0|direct nvidia nvidia - -|0x1002:0x1114:0x038000 0x10de:0x25ac:0x030200
- CASES
- 
- # A session started before this change still carries LIBVA_DRIVER_NAME=nvidia
-@@ -107,3 +125,95 @@ for glx in nvidia ""; do
-   fi
- done
- pass "the migration asks for a reboot only while the old NVIDIA GLX override is live"
-+
-+# A session started before the GPU pins doesn't carry them yet.
-+migration=$(grep -l 'Keep the NVIDIA GPU asleep while apps start' "$ROOT"/migrations/*.sh)
-+printf '0x2d59\n' >"$tmp_dir/devices/0000:64:00.0/device"
-+mkdir -p "$tmp_dir/state-bin"
-+cat >"$tmp_dir/state-bin/omarchy-state" <<'SH'
-+#!/bin/bash
-+printf '%s\n' "$*" >>"$OMARCHY_TEST_STATE_LOG"
-+SH
-+chmod +x "$tmp_dir/state-bin/omarchy-state"
-+for pinned in "" "VK_LOADER_DRIVERS_DISABLE __EGL_VENDOR_LIBRARY_FILENAMES"; do
-+  : >"$tmp_dir/state.log"
-+  PATH="$tmp_dir/state-bin:$PATH" OMARCHY_TEST_STATE_LOG="$tmp_dir/state.log" OMARCHY_DESKTOP_GPU_PINS=$pinned \
-+    bash -euo pipefail "$migration" >/dev/null
-+  if [[ -z $pinned ]]; then
-+    grep -Fxq "set reboot-required" "$tmp_dir/state.log" ||
-+      fail "the GPU pin migration asks for a reboot while the session lacks the pins"
-+  elif [[ -s $tmp_dir/state.log ]]; then
-+    fail "the GPU pin migration leaves a pinned session alone"
-+  fi
-+done
-+pass "the GPU pin migration asks for a reboot only while the session lacks the pins"
-+
-+# A session started with the pins set for Hyprland itself needs a reboot before
-+# a monitor on the NVIDIA GPU's ports can appear.
-+migration=$(grep -l 'Let an HDMI monitor on the NVIDIA GPU of a hybrid appear' "$ROOT"/migrations/*.sh)
-+for pinned in "" "VK_LOADER_DRIVERS_DISABLE __EGL_VENDOR_LIBRARY_FILENAMES"; do
-+  : >"$tmp_dir/state.log"
-+  PATH="$tmp_dir/state-bin:$PATH" OMARCHY_TEST_STATE_LOG="$tmp_dir/state.log" OMARCHY_DESKTOP_GPU_PINS=$pinned \
-+    bash -euo pipefail "$migration" >/dev/null
-+  if [[ -n $pinned ]]; then
-+    grep -Fxq "set reboot-required" "$tmp_dir/state.log" ||
-+      fail "the HDMI migration asks for a reboot while Hyprland carries the old pins"
-+  elif [[ -s $tmp_dir/state.log ]]; then
-+    fail "the HDMI migration leaves a session without the pins alone"
-+  fi
-+done
-+pass "the HDMI migration asks for a reboot only while Hyprland carries the old pins"
-+
-+# What systemd starts (a game launcher at login) gets every GPU: autostart
-+# takes the desktop's pins back out of the activation environment.
-+activation=$(lua <<'LUA'
-+package.path = os.getenv("ROOT") .. "/?.lua;" .. package.path
-+require("default.hypr.helpers")
-+local handlers, cmds = {}, {}
-+hl = { env = function() end, on = function(event, fn) handlers[event] = fn end,
-+  exec_cmd = function(cmd) table.insert(cmds, cmd) end, dsp = { exec_cmd = function(cmd) return cmd end } }
-+require("default.hypr.desktop-gpu-pins")
-+require("default.hypr.nvidia")
-+require("default.hypr.autostart")
-+handlers["hyprland.start"]()
-+for _, cmd in ipairs(cmds) do
-+  local activation = cmd:match("dbus%-update%-activation%-environment.*")
-+  if activation then print(activation) end
-+end
-+LUA
-+)
-+[[ $activation == "dbus-update-activation-environment --systemd --all && systemctl --user unset-environment VK_LOADER_DRIVERS_DISABLE __EGL_VENDOR_LIBRARY_FILENAMES" ]] ||
-+  fail "autostart keeps the desktop's GPU pins out of the systemd user environment" "$activation"
-+pass "autostart keeps the desktop's GPU pins out of the systemd user environment"
-+
-+# Exec rules stay at the front of the command, where Hyprland reads them, and
-+# every way Hyprland runs a command gets the pins.
-+wrapped=$(lua <<'LUA'
-+package.path = os.getenv("ROOT") .. "/?.lua;" .. package.path
-+require("default.hypr.helpers")
-+local ran, rules = {}, {}
-+hl = { env = function() end, exec_cmd = function(cmd) table.insert(ran, cmd) end,
-+  workspace_rule = function(rule) table.insert(rules, rule) end,
-+  dsp = { exec_cmd = function(cmd) return cmd end, exec_raw = function(cmd) return cmd end } }
-+require("default.hypr.desktop-gpu-pins")
-+require("default.hypr.desktop-gpu-pins")
-+hl.exec_cmd("app")
-+local rule = { workspace = "special:scratchpad", on_created_empty = "app" }
-+hl.workspace_rule(rule)
-+hl.workspace_rule({ workspace = "3", gaps_in = 0 })
-+print(hl.dsp.exec_cmd("[workspace 2 silent] app --flag"))
-+print(hl.dsp.exec_raw("app"))
-+print(ran[1])
-+print(rules[1].on_created_empty)
-+print(rule.on_created_empty, rules[2].on_created_empty, rules[2].gaps_in)
-+LUA
-+)
-+expected_prefix="export VK_LOADER_DRIVERS_DISABLE='*nvidia*' __EGL_VENDOR_LIBRARY_FILENAMES='/usr/share/glvnd/egl_vendor.d/50_mesa.json' OMARCHY_DESKTOP_GPU_PINS='VK_LOADER_DRIVERS_DISABLE __EGL_VENDOR_LIBRARY_FILENAMES'; "
-+expected_wrapped="[workspace 2 silent] ${expected_prefix} app --flag
-+${expected_prefix}app
-+${expected_prefix}app
-+${expected_prefix}app
-+app	nil	0"
-+[[ $wrapped == "$expected_wrapped" ]] ||
-+  fail "every command Hyprland runs gets the pins, exec rules first, wrapped once" "$wrapped"
-+pass "every command Hyprland runs gets the pins, exec rules first, wrapped once"
+ for script in omarchy-install-editor-emacs omarchy-install-editor-helix omarchy-install-editor-vscode omarchy-install-editor-zed; do
+   if OMARCHY_TEST_PKG_STATUS=1 bash "$ROOT/bin/$script" >/dev/null 2>&1; then
 diff --git a/test/shell.d/launch-all-gpus-test.sh b/test/shell.d/launch-all-gpus-test.sh
 new file mode 100755
-index 000000000..c10a62e1d
+index 00000000..c10a62e1
 --- /dev/null
 +++ b/test/shell.d/launch-all-gpus-test.sh
 @@ -0,0 +1,108 @@
@@ -714,6 +549,3 @@ index 000000000..c10a62e1d
 +  fail "omarchy-launch-all-gpus refuses to run without a command"
 +fi
 +pass "omarchy-launch-all-gpus refuses to run without a command"
--- 
-2.56.0
-

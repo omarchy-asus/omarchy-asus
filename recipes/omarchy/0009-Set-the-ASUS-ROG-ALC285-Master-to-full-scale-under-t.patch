@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: rdoupe
 Date: Sun, 18 Oct 2026 03:28:04 -0400
-Subject: [PATCH 09/24] Set the ASUS ROG ALC285 Master to full scale under the
+Subject: [PATCH 09/21] Set the ASUS ROG ALC285 Master to full scale under the
  soft mixer
 
 The ASUS ROG audio setup moves volume into software (api.alsa.soft-mixer)
@@ -17,6 +17,9 @@ output and as a notification, the amixer command that lifts the cap.
 
 Fixes #11046
 
+Backport to v4.6.3: upstream now ends the amixer call with || true
+(omacom/omarchy#19963); that stays, at 100%.
+
 Co-Authored-By: Claude Opus 5.5
 Backport-of: ae5acf14ea0bec7c0488434f1f09648cdd1d11ae
 
@@ -30,7 +33,7 @@ Backport-of: ae5acf14ea0bec7c0488434f1f09648cdd1d11ae
  create mode 100644 test/shell.d/asus-rog-master-volume-test.sh
 
 diff --git a/install/user/hardware/asus/fix-audio-mixer.sh b/install/user/hardware/asus/fix-audio-mixer.sh
-index dd30c496..9d779011 100644
+index 22458644..0533196a 100644
 --- a/install/user/hardware/asus/fix-audio-mixer.sh
 +++ b/install/user/hardware/asus/fix-audio-mixer.sh
 @@ -5,9 +5,11 @@ if omarchy-hw-asus-rog; then
@@ -43,8 +46,8 @@ index dd30c496..9d779011 100644
 +  # the volume slider calls full volume.
    card=$(aplay -l 2>/dev/null | grep -i "ALC285" | head -1 | sed 's/card \([0-9]*\).*/\1/')
    if [[ -n $card ]]; then
--    amixer -c "$card" set Master 80% unmute 2>/dev/null
-+    amixer -c "$card" set Master 100% unmute 2>/dev/null
+-    amixer -c "$card" set Master 80% unmute 2>/dev/null || true
++    amixer -c "$card" set Master 100% unmute 2>/dev/null || true
    fi
  fi
 diff --git a/migrations/1792162887.sh b/migrations/1792162887.sh

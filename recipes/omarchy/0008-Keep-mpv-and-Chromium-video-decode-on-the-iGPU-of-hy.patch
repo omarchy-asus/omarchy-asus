@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: rdoupe
 Date: Sun, 18 Oct 2026 03:27:50 -0400
-Subject: [PATCH 08/24] Keep mpv and Chromium video decode on the iGPU of
+Subject: [PATCH 08/21] Keep mpv and Chromium video decode on the iGPU of
  hybrid laptops
 
 Render nodes follow PCI order, so on some hybrids the NVIDIA GPU is
@@ -17,6 +17,13 @@ new helper; default-apps-test runs on the real tree and needs none. In
 install/user/all.sh the new step follows vm-no-animations.sh; nvidia.lua keeps
 the hybrid-cursor require after the stale-pin check.
 
+Backport to v4.6.3: upstream rewrote the browser handoff's flag check as
+a case over the flags file's words (omacom/omarchy#20390), so --render-
+node-override joins that list; omarchy-refresh-chromium no longer keeps
+a CONFIG_FILE variable, so the pin names ~/.config/chromium-flags.conf.
+Upstream removed brave-widevine-test.sh and hw-nvidia-test.sh
+(omacom/omarchy#19904), so our edits to them went.
+
 Co-Authored-By: Claude Opus 5.5
 Backport-of: 44a952a3bf3e34417b2c1120ecc15c494c0e38fb
 Backport-of: ed59a8b7b22e80bba000abcf55f2eca7343141b8 (fixup)
@@ -24,7 +31,7 @@ Backport-of: 8c59ae0fa1c09599f66a1ef051845906d25c8639 (fixup)
 
 (cherry picked from commit 44a952a3bf3e34417b2c1120ecc15c494c0e38fb)
 ---
- bin/omarchy-cmd-browser-handoff              |   2 +-
+ bin/omarchy-cmd-browser-handoff              |   1 +
  bin/omarchy-install-browser                  |   2 +
  bin/omarchy-refresh-chromium                 |   5 +
  bin/omarchy-refresh-hybrid-video             |   7 +
@@ -33,12 +40,10 @@ Backport-of: 8c59ae0fa1c09599f66a1ef051845906d25c8639 (fixup)
  install/user/all.sh                          |   1 +
  install/user/hardware/hybrid-video-decode.sh |  10 ++
  migrations/1792123636.sh                     |   6 +
- test/shell.d/brave-widevine-test.sh          |   2 +
  test/shell.d/browser-handoff-test.sh         |   2 +
- test/shell.d/hw-nvidia-test.sh               |   3 +
  test/shell.d/hybrid-video-decode-test.sh     | 161 +++++++++++++++++++
  test/shell.d/platform-app-hooks-test.sh      |   2 +
- 14 files changed, 366 insertions(+), 1 deletion(-)
+ 12 files changed, 361 insertions(+)
  create mode 100755 bin/omarchy-refresh-hybrid-video
  create mode 100644 install/helpers/hybrid-video-decode.sh
  create mode 100644 install/user/hardware/hybrid-video-decode.sh
@@ -46,20 +51,19 @@ Backport-of: 8c59ae0fa1c09599f66a1ef051845906d25c8639 (fixup)
  create mode 100755 test/shell.d/hybrid-video-decode-test.sh
 
 diff --git a/bin/omarchy-cmd-browser-handoff b/bin/omarchy-cmd-browser-handoff
-index a5ec506c..737e40d5 100755
+index 8d4a80b6..6c88730a 100755
 --- a/bin/omarchy-cmd-browser-handoff
 +++ b/bin/omarchy-cmd-browser-handoff
-@@ -27,7 +27,7 @@ shift
- # from the environment is another browser, so leave those to the launcher.
- if [[ -n ${CHROME_USER_DATA_DIR:-}${CHROME_CONFIG_HOME:-} ]] ||
-   cat "/etc/$flags" "$config/$flags" 2>/dev/null | sed 's/#.*//' | tr -s '[:space:]' '\n' |
--    grep -vE '^(--(ozone-platform|ozone-platform-hint|password-store|enable-features|load-extension)=.*|--no-default-browser-check)?$' | grep -q .; then
-+    grep -vE '^(--(ozone-platform|ozone-platform-hint|password-store|enable-features|load-extension|render-node-override)=.*|--no-default-browser-check)?$' | grep -q .; then
-   exit 1
- fi
- 
+@@ -47,6 +47,7 @@ for file in "/etc/$flags" "$config/$flags"; do
+       --ozone-platform=* | --ozone-platform-hint=* | --password-store=* | \
+         --enable-features=* | --disable-features=* | --load-extension=* | \
+         --use-gl=* | --use-angle=* | --wayland-text-input-version=* | \
++        --render-node-override=* | \
+         --no-default-browser-check | --no-first-run | --enable-gpu-rasterization | \
+         --enable-zero-copy | --enable-wayland-ime | --ignore-gpu-blocklist) ;;
+       *) exit 1 ;;
 diff --git a/bin/omarchy-install-browser b/bin/omarchy-install-browser
-index 196e89cc..be0846f6 100755
+index 1f94d8a9..3c32c3c5 100755
 --- a/bin/omarchy-install-browser
 +++ b/bin/omarchy-install-browser
 @@ -7,6 +7,7 @@
@@ -79,24 +83,20 @@ index 196e89cc..be0846f6 100755
    omarchy-install-chromium-ytdlp
    omarchy-install-video-decode
 diff --git a/bin/omarchy-refresh-chromium b/bin/omarchy-refresh-chromium
-index 84f75e2c..1b3719dc 100755
+index e4aa3a33..0dea1357 100755
 --- a/bin/omarchy-refresh-chromium
 +++ b/bin/omarchy-refresh-chromium
-@@ -2,6 +2,8 @@
+@@ -2,9 +2,14 @@
  
  # omarchy:summary=Refresh the ~/.config/chromium-flags.conf file from the Omarchy defaults.
  
 +source "$OMARCHY_PATH/install/helpers/hybrid-video-decode.sh"
 +
- CONFIG_FILE="$HOME/.config/chromium-flags.conf"
- INSTALL_GOOGLE_ACCOUNTS=false
- 
-@@ -15,6 +17,9 @@ fi
  # Refresh the Chromium configuration
  omarchy-refresh-config chromium-flags.conf
  
 +# Keep video decode on the iGPU of a hybrid laptop
-+hybrid_video_pin_chromium "$CONFIG_FILE"
++hybrid_video_pin_chromium "$HOME/.config/chromium-flags.conf"
 +
  # Install/refresh the native messaging hosts used by the bundled extensions
  omarchy-install-chromium-copy-url
@@ -115,7 +115,7 @@ index 00000000..4741e8f7
 +
 +hybrid_video_refresh
 diff --git a/default/hypr/nvidia.lua b/default/hypr/nvidia.lua
-index b2199a82..1e30f9c2 100644
+index eae3760d..0b976f50 100644
 --- a/default/hypr/nvidia.lua
 +++ b/default/hypr/nvidia.lua
 @@ -6,6 +6,44 @@ local nvidia_gsp = paths.omarchy_path .. "/bin/omarchy-hw-nvidia-gsp"
@@ -163,7 +163,7 @@ index b2199a82..1e30f9c2 100644
  -- These detectors read cached sysfs IDs rather than shelling out to lspci.
  -- lspci reads PCI config space, which resumes a runtime-suspended GPU, and on a
  -- hybrid laptop that wake alone outlasts Hyprland's 1.5s config reload budget.
-@@ -33,5 +71,9 @@ if o.shell_succeeds(o.shell_quote(nvidia)) then
+@@ -40,5 +78,9 @@ if o.shell_succeeds(o.shell_quote(nvidia)) then
      end
    end
  
@@ -302,17 +302,17 @@ index 00000000..c01834b8
 +  hybrid_video_pin_chromium
 +}
 diff --git a/install/user/all.sh b/install/user/all.sh
-index 827c1a5d..cedc845c 100644
+index e90a4efe..97a20365 100644
 --- a/install/user/all.sh
 +++ b/install/user/all.sh
-@@ -13,6 +13,7 @@ run_logged "$OMARCHY_INSTALL/user/hardware/qualcomm/video-decode.sh"
+@@ -14,6 +14,7 @@ run_logged "$OMARCHY_INSTALL/user/hardware/qualcomm/video-decode.sh"
  run_logged "$OMARCHY_INSTALL/user/hardware/qualcomm/camera.sh"
  run_logged "$OMARCHY_INSTALL/user/hardware/fix-nouveau-cursor.sh"
  run_logged "$OMARCHY_INSTALL/user/hardware/vm-no-animations.sh"
 +run_logged "$OMARCHY_INSTALL/user/hardware/hybrid-video-decode.sh"
  
  run_logged "$OMARCHY_INSTALL/user/default-keyring.sh"
- run_logged "$OMARCHY_INSTALL/user/mise.sh"
+ 
 diff --git a/install/user/hardware/hybrid-video-decode.sh b/install/user/hardware/hybrid-video-decode.sh
 new file mode 100644
 index 00000000..316640f0
@@ -341,46 +341,19 @@ index 00000000..612a68a8
 +
 +hybrid_video_pin_mpv
 +hybrid_video_pin_chromium
-diff --git a/test/shell.d/brave-widevine-test.sh b/test/shell.d/brave-widevine-test.sh
-index ca9750c1..48c4ce63 100644
---- a/test/shell.d/brave-widevine-test.sh
-+++ b/test/shell.d/brave-widevine-test.sh
-@@ -18,6 +18,8 @@ mkdir -p "$stub_bin" "$test_tmp/home" "$omarchy_path/install/helpers" "$omarchy_
- # stand it in; this test covers only the CDM link. Its as_root goes through the
- # sudo stub, which logs every link, whatever the test's EUID.
- printf 'browser_policy_setup_dir() { :; }\nas_root() { sudo "$@"; }\n' >"$omarchy_path/install/helpers/browser-policy.sh"
-+# omarchy-install-browser also pins hybrid video decode; that has its own test.
-+printf 'hybrid_video_pin_chromium() { :; }\n' >"$omarchy_path/install/helpers/hybrid-video-decode.sh"
- cp "$ROOT/config/chromium-flags.conf" "$omarchy_path/config/"
- 
- for command in omarchy-pkg-add omarchy-pkg-aur-add omarchy-install-chromium-copy-url omarchy-install-chromium-ytdlp omarchy-theme-set-browser omarchy-lifecycle-dispatch; do
 diff --git a/test/shell.d/browser-handoff-test.sh b/test/shell.d/browser-handoff-test.sh
-index c188399d..b7af3d51 100644
+index a9af4c2e..826f6688 100644
 --- a/test/shell.d/browser-handoff-test.sh
 +++ b/test/shell.d/browser-handoff-test.sh
-@@ -23,6 +23,8 @@ mkdir -p "${socket%/*}"
- flags_file="$XDG_CONFIG_HOME/chromium-flags.conf"
- cp "$ROOT/config/chromium-flags.conf" "$flags_file"
+@@ -31,6 +31,8 @@ mkdir -p "${socket%/*}"
+ flags_file="$XDG_CONFIG_HOME/$flags_name"
+ cp "$ROOT/config/$flags_name" "$flags_file"
  echo "# A comment of the user's" >>"$flags_file"
 +# Omarchy pins hybrid laptops to the iGPU, a process flag the running browser has.
 +echo "--render-node-override=/dev/dri/by-path/pci-0000:65:00.0-render" >>"$flags_file"
  
  # A running browser's side of the singleton socket: take each command line and
  # acknowledge it, as Chromium does.
-diff --git a/test/shell.d/hw-nvidia-test.sh b/test/shell.d/hw-nvidia-test.sh
-index bb52b9ee..154c46f8 100755
---- a/test/shell.d/hw-nvidia-test.sh
-+++ b/test/shell.d/hw-nvidia-test.sh
-@@ -8,6 +8,9 @@ require_command lua
- tmp_dir=$(mktemp -d)
- trap 'rm -rf "$tmp_dir"' EXIT
- export OMARCHY_PCI_DEVICES_PATH="$tmp_dir/devices" OMARCHY_DRM_PATH="$tmp_dir/drm" OMARCHY_DRI_BY_PATH="$tmp_dir/by-path" OMARCHY_PATH="$ROOT" PATH="$ROOT/bin:$PATH"
-+# nvidia.lua reads the video decode pins in ~/.config; keep the developer's own out of the test.
-+export HOME="$tmp_dir/home"
-+mkdir -p "$HOME"
- 
- # Exit statuses, expected NVD_BACKEND/LIBVA/GLX values, then vendor:device:class[:boot_vga].
- while IFS='|' read -r description nvidia gsp without_gsp display expected_env devices; do
 diff --git a/test/shell.d/hybrid-video-decode-test.sh b/test/shell.d/hybrid-video-decode-test.sh
 new file mode 100755
 index 00000000..f821352e
@@ -549,10 +522,10 @@ index 00000000..f821352e
 +grep -qFx 'vaapi-device=/dev/dri/renderD129' "$home/.config/mpv/mpv.conf" || fail "a pin the user set by device number stays"
 +pass "stale render node pins are dropped and re-pinned, at Hyprland start only when needed"
 diff --git a/test/shell.d/platform-app-hooks-test.sh b/test/shell.d/platform-app-hooks-test.sh
-index 4e516f9e..d12d33f0 100644
+index c2e8a041..47a40759 100644
 --- a/test/shell.d/platform-app-hooks-test.sh
 +++ b/test/shell.d/platform-app-hooks-test.sh
-@@ -36,6 +36,8 @@ omarchy_path=$tmp/omarchy
+@@ -37,6 +37,8 @@ omarchy_path=$tmp/omarchy
  mkdir -p "$stub_bin" "$omarchy_path/install/helpers" "$omarchy_path/config"
  printf 'browser_policy_setup_dir() { :; }\nbrowser_policy_setup_firefox_distribution() { :; }\nas_root() { "$@"; }\n' \
    >"$omarchy_path/install/helpers/browser-policy.sh"

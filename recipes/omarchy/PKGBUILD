@@ -10,10 +10,10 @@
 #    provenance only (empty when cut from a bare commit). omarchy and
 #    omarchy-settings must always carry identical _tag/_commit/pkgver/sha256sums.
 pkgname='omarchy'
-_tag='v4.5.0'
-_commit='ac2690cd7be4f47e4a255f5e2e78d904d436b068'
-pkgver=4.5.0
-pkgrel=3.102
+_tag='v4.6.3'
+_commit='470ba00c2fc246eaa5903863d9a81c48225687e1'
+pkgver=4.6.3
+pkgrel=1.101
 pkgdesc='Beautiful, modern, and opinionated Arch Linux by DHH (omarchy-asus build)'
 # The payload is architecture-independent, but the dependency set is not: the
 # boot stack differs per architecture (see depends_x86_64 / depends_aarch64),
@@ -27,8 +27,11 @@ conflicts=('omarchy-dev')
 depends=(
   # Omarchy meta
   'omarchy-keyring'
-  # The theme intro videos ship on their own, so this package stays small.
-  'omarchy-themes-intros'
+  # The theme intro videos ship on their own, so this package stays small. The
+  # minimum version carries the intros that the omarchy migration stages.
+  'omarchy-themes-intros>=2026.11.18'
+  # So do the background stills.
+  'omarchy-themes-backgrounds>=2026.11.25'
   # Exact-version pin: omarchy-settings-dev `provides=omarchy-settings`
   # (unversioned), and an unversioned dependency here would let the dev
   # package satisfy it, leaving a mixed dev/stable install. A versioned
@@ -71,10 +74,9 @@ depends=(
 # and /etc/snapper/config-templates/ only do anything when these are
 # installed alongside.
 depends_x86_64=(
-  'limine'
-  'limine-mkinitcpio-hook'
-  'limine-snapper-sync'
-  'snapper'
+  # Limine (omarchy-boot) or, after omarchy-boot-switch, systemd-boot
+  # (omarchy-boot-systemd provides omarchy-boot).
+  'omarchy-boot'
 )
 
 # Apple Silicon boots through m1n1 + GRUB from the Asahi packages and keeps
@@ -88,7 +90,11 @@ depends_aarch64=(
 
 makedepends=(
   'git'
+  'go'
 )
+
+install='omarchy.install'
+options=('!debug')
 
 # Source: the pinned release commit; set OMARCHY_SRC=/path/to/checkout to
 # build from a local source tree instead (mirrors omarchy-zsh/omarchy-fish DX).
@@ -106,16 +112,12 @@ else
         0007-Keep-video-decode-and-GLX-on-the-iGPU-when-it-is-a-n.patch
         0008-Keep-mpv-and-Chromium-video-decode-on-the-iGPU-of-hy.patch
         0009-Set-the-ASUS-ROG-ALC285-Master-to-full-scale-under-t.patch
-        0010-Install-rtkit-so-PipeWire-gets-realtime-priority.patch
-        0011-Install-rtkit-on-fresh-installs-and-restart-the-port.patch
         0012-Stop-early-loading-the-NVIDIA-driver-on-hybrid-GPU-m.patch
         0013-Restore-the-drop-in-when-the-initramfs-rebuild-fails.patch
         0016-Follow-tailscaled-s-IPN-bus-instead-of-polling-Tails.patch
-        0017-Reconcile-clamshell-state-on-logind-events-instead-o.patch
         0019-Give-a-connector-name-both-GPUs-expose-to-the-card-t.patch
         0020-Repin-only-the-video-decode-pins-Omarchy-wrote.patch
         0021-Remove-the-NVIDIA-drop-in-only-when-it-is-the-one-Om.patch
-        0022-Restart-the-portal-and-PipeWire-only-for-a-session-t.patch
         0023-Leave-mpv-alone-when-the-user-sets-hwdec-or-vaapi-de.patch
         0024-Recover-a-stranded-lock-while-voxtype-s-dictation-OS.patch
         0025-Swap-the-G16-Control-widget-s-dead-link-for-the-omar.patch
@@ -125,35 +127,31 @@ else
         general-0001-Float-a-moved-window-once-its-app-has-caught-up-with.patch
         general-0002-Keep-the-sleep-monitor-running-across-suspends.patch
         general-0004-Rescan-the-app-library-only-when-the-app-list-change.patch)
-  sha256sums=('c31a1cb76aa89e78254603f7ea6deecd9ed7e78309befd9a0b70ddbf015468ba'
-              'b86866617b28d01f3c59a963a2c8202802d3960d549a54c9d0cb926b60eb6433'
-              'd88f78f5a59dbd031b3a42b5c4cf604e3f14f0b4d237ddae2bad579580f7949e'
-              '42967248ba964cc7d21c4e99ca151ea18a9be4192ded150c2e17685063795914'
-              '5383d200ea3a24d342ae0042e9900d6370ad0405b2d7e07f6a5e6fdf75a016b6'
-              'bb2b08741850535f2ea03a7b4ec84e96c1c60ad97c53ec5d218bbb49db5c202b'
-              '862067554f69867a558114da5d1b22dffffe29ba039fd463460bb07981358692'
-              'aeee5d57219a6bbca261cbbc75d4e3412299dd5274c569187ab236d26e85035c'
-              'f2b9a13f26bd460a52044d59e5d355f8388a8e82f6afa1782c0175d8215c4fed'
-              '50931d24c256636ce67a8d63380c3be48d0662e398d604ed073140228763231f'
-              'fb79d29885d0087779e53da2ab7b168ad4cac1f4d6180f63d4c87258a88a75e6'
-              'f42d3acc18a09b6f498a2c0d5a103a487381c9a59b689496a587a9b56a3bff06'
-              '937809a3b3412d5db240e98a9cd51c6eee999b64db7e30ca8b8c39fea9b767a8'
-              '3b56da054d6126dfa64715c45c85124f927e564a74b38aa7d6cd29e4762fd6c6'
-              'eee3a7232fd99f79ca5e2147352c69aa57963ddf858a40ce724ce661fc266c42'
-              '57091f37e8d5e6480b27e282bf9cf7cce8943954de12b98dc57ace9ed2f3447c'
-              '6f9aeb0ec6b52d995ea1afd6755ff66cd8bec8ae930dedfbde0268d501514b39'
-              '1f7b0dec99c60830061d36c12524b77fbd96082ae25f564b9ad777d0a05c71db'
-              'ae380acd6edee4e028c294e54978a87cd64e5da59bf5b861ab2acdbd03203749'
-              'bd5c52f6c42113944ee3486354e816613fb37c1fe78c349f151b00ba74498fd6'
-              '236fd084a6fca8f6805743069eb5f73121c758002be1d24ac774b621be750489'
-              'bd983de9aaaac2b2a2ae07ad779f6028113c85b19cd1719e437b421c11ed957d'
-              '21b75af7231909ce026cf2e4c35333a11cf7af50b9ef91c345c6ef06d0f82b1c'
-              '2acb18f575ad44556aa907fc64fdfe421c1cb2adab258b72a600300db9a277e6'
-              'cfac1fa948909274c90e1ed7b3f7b08e2eb0dfa1e664e6a852e9262b01122c00'
-              'a04ef9b35a1e9b252f6992e8fee3fd441f84eb8e965b627d8a879e220d68b52b'
-              '4ebb0e7fc6a36374c7c4f79677b275e5ca0c5be8e19f865ce6f2233a03078b1f'
-              '517940a31b8549c5e8fd454a52b74f1b2817b1865bc3b5e978743653b43b1c44'
-              '87329ded30f1239736f4428263db391d0f84e0c9a17d99824a10ff0a9aac0e1b')
+  sha256sums=('5158e75eacbd9fe8f234be19ec47196a794765285323343628846c778cf7a306'
+              'ef47fe5eac56fed7780f7badbd9111dbd766be73c8d61d033a0fb2e8a0a9ffe3'
+              '838a6fe475e2edf8f91d95c5e4e07ad84f25c4c1631b5acff881f208092d9a3c'
+              '49347b5caf92c72dcd01e05300a425692da2554c5a1ce3a7261b3c50768b382a'
+              '82d3ff225f951da17ba79917c343ca31ff0d45a73f1583d6a3b53e39052f42d6'
+              '46bc29bfa47d4e022709268165e7f02fe0a3049799c5802603df27822fc07267'
+              'bccb6f0a6eae0ed6b9a9f44d8a7a298aaee5d81a60ffdd5f4daa65082916aaed'
+              '6d9fa3d2437d6a46b9f73607a80fc013e7c197e6360d9bba3fbf9cbfcfe8821a'
+              '034d2a599a69bbc92fe5b2621f7e20aefdf50895a00f7c1c14df4943c25bb01e'
+              'f94582647a0365937b8311b2f5b0d641c8e4f3920ce70628ed0c166bc537976d'
+              '00b324dbd98147252fa2fd3f64d461e93d14acbbaf0f6852a331dee1fb3ece52'
+              'ee6104d35f29fda18c7535319ee629175ee3c755f7f3b58cdd4d59277ff4de67'
+              '62b12227c8858564b7dbf490b82fdd3a8f102510880c312bec32a38ffeb2d4c5'
+              '6681bba64a97deb4ceb7c87aa35a31f7cc2e8df97143b04121c3f5b648fd63f7'
+              '0ccf9bf7cc0e751de38faf96f99b4b0c069b0f67e08709cec187c02369654c69'
+              '90c1bc3f48cd11162a7fb880501b1577d48aac898c942bb4e543d3f9060ac595'
+              '0a7772ff3d20b1b2ddcc369423ddc4cbdc6cf167e2ec1228be93d6911cf141ae'
+              'e52a0ae80d98759ede72a2ba69f0af82bd7624da2d73ca96b71fe90848570a12'
+              'c8783e3250e269fcc0939160fe1564f089d7fb4217ad533d4a6dced33a16b6ac'
+              '6fb5ece11f337dcb5d943a7eaa6c1558e424d1a1fdb897e8812ea9342391f85e'
+              '57afa02303e434d904e84008fefb0e973e46c27a5ece546908a2d47cc20cf161'
+              '3280a6f65fa516f74453720f3598dabe475b2c26d74aab136caf1e1f576d572a'
+              '44e92d2c433d1e637808ccd7f421c21253a31a755856fca95228c9ff1dea8820'
+              'c5c3f399255867de6daf1bec20309f757b3903b218ae9c1b47418b85fede4017'
+              '32e12aae7b375962147cff81ba702e163e05a409fe9ee7eacd4d0f3563e6399f')
 fi
 
 prepare() {
@@ -161,6 +159,9 @@ prepare() {
     rm -rf "$srcdir/omarchy"
     mkdir -p "$srcdir/omarchy"
     cp -a "${OMARCHY_SRC}/." "$srcdir/omarchy/"
+    # cp -a keeps the checkout's modes; normalize umask-0002 checkouts to
+    # standard 0644/0755 modes without following symlinks.
+    chmod -R u+rwX,go=rX "$srcdir/omarchy"
   fi
   patch -d "$srcdir/omarchy" -Np1 -i "$srcdir/0001-Stop-asusd-from-switching-the-power-profile-and-EPP-.patch"
   patch -d "$srcdir/omarchy" -Np1 -i "$srcdir/0002-Save-power-on-USB-C-chargers-on-ASUS-ROG-Zephyrus-la.patch"
@@ -171,16 +172,12 @@ prepare() {
   patch -d "$srcdir/omarchy" -Np1 -i "$srcdir/0007-Keep-video-decode-and-GLX-on-the-iGPU-when-it-is-a-n.patch"
   patch -d "$srcdir/omarchy" -Np1 -i "$srcdir/0008-Keep-mpv-and-Chromium-video-decode-on-the-iGPU-of-hy.patch"
   patch -d "$srcdir/omarchy" -Np1 -i "$srcdir/0009-Set-the-ASUS-ROG-ALC285-Master-to-full-scale-under-t.patch"
-  patch -d "$srcdir/omarchy" -Np1 -i "$srcdir/0010-Install-rtkit-so-PipeWire-gets-realtime-priority.patch"
-  patch -d "$srcdir/omarchy" -Np1 -i "$srcdir/0011-Install-rtkit-on-fresh-installs-and-restart-the-port.patch"
   patch -d "$srcdir/omarchy" -Np1 -i "$srcdir/0012-Stop-early-loading-the-NVIDIA-driver-on-hybrid-GPU-m.patch"
   patch -d "$srcdir/omarchy" -Np1 -i "$srcdir/0013-Restore-the-drop-in-when-the-initramfs-rebuild-fails.patch"
   patch -d "$srcdir/omarchy" -Np1 -i "$srcdir/0016-Follow-tailscaled-s-IPN-bus-instead-of-polling-Tails.patch"
-  patch -d "$srcdir/omarchy" -Np1 -i "$srcdir/0017-Reconcile-clamshell-state-on-logind-events-instead-o.patch"
   patch -d "$srcdir/omarchy" -Np1 -i "$srcdir/0019-Give-a-connector-name-both-GPUs-expose-to-the-card-t.patch"
   patch -d "$srcdir/omarchy" -Np1 -i "$srcdir/0020-Repin-only-the-video-decode-pins-Omarchy-wrote.patch"
   patch -d "$srcdir/omarchy" -Np1 -i "$srcdir/0021-Remove-the-NVIDIA-drop-in-only-when-it-is-the-one-Om.patch"
-  patch -d "$srcdir/omarchy" -Np1 -i "$srcdir/0022-Restart-the-portal-and-PipeWire-only-for-a-session-t.patch"
   patch -d "$srcdir/omarchy" -Np1 -i "$srcdir/0023-Leave-mpv-alone-when-the-user-sets-hwdec-or-vaapi-de.patch"
   patch -d "$srcdir/omarchy" -Np1 -i "$srcdir/0024-Recover-a-stranded-lock-while-voxtype-s-dictation-OS.patch"
   patch -d "$srcdir/omarchy" -Np1 -i "$srcdir/0025-Swap-the-G16-Control-widget-s-dead-link-for-the-omar.patch"
@@ -190,6 +187,20 @@ prepare() {
   patch -d "$srcdir/omarchy" -Np1 -i "$srcdir/general-0001-Float-a-moved-window-once-its-app-has-caught-up-with.patch"
   patch -d "$srcdir/omarchy" -Np1 -i "$srcdir/general-0002-Keep-the-sleep-monitor-running-across-suspends.patch"
   patch -d "$srcdir/omarchy" -Np1 -i "$srcdir/general-0004-Rescan-the-app-library-only-when-the-app-list-change.patch"
+}
+
+build() {
+  # Circle's core. Conditional until no pinned source predates it.
+  if [[ -d $srcdir/omarchy/circle ]]; then
+    (cd "$srcdir/omarchy/circle" && CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o build/omarchy-circle-core .)
+  fi
+  local mod dir name
+  for mod in "$srcdir"/omarchy/cmd/*/go.mod; do
+    [[ -f $mod ]] || continue
+    dir="${mod%/go.mod}"
+    name="${dir##*/}"
+    (cd "$dir" && CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o "build/${name}-core" .)
+  done
 }
 
 package() {
@@ -213,6 +224,26 @@ package() {
     depends+=('omarchy-security-functions')
   fi
 
+  # Sources with the Omarchy boot splash and login screen (default/splash) run
+  # greetd in place of SDDM, and the splash needs omarchy-splashd (or sway,
+  # seatd and Omarchy's wlroots0.20 on older sources), and its holder
+  # inotify-tools and python. Conditional until no pinned source uses SDDM.
+  if [[ -d default/splash ]]; then
+    local dep
+    for dep in "${!depends[@]}"; do
+      [[ ${depends[dep]} != sddm ]] || unset 'depends[dep]'
+    done
+    if grep -qF /usr/lib/omarchy-splash/omarchy-splashd etc/initcpio/install/omarchy-splash 2>/dev/null; then
+      if grep -qF 524288 etc/initcpio/hooks/omarchy-splash 2>/dev/null; then
+        depends+=('greetd' 'omarchy-splashd>=0.1.4' 'inotify-tools' 'python')
+      else
+        depends+=('greetd' 'omarchy-splashd>=0.1.2' 'inotify-tools' 'python')
+      fi
+    else
+      depends+=('greetd' 'sway' 'seatd' 'wlroots0.20' 'inotify-tools' 'python')
+    fi
+  fi
+
   # Runtime binaries — ship everything in bin/ except the debug helpers
   # that ship from omarchy-settings (needed before omarchy is installed,
   # e.g. on the ISO live env), and the sudo grant helpers settings owns.
@@ -234,6 +265,16 @@ package() {
     install -Dm755 "$bin" "$pkgdir/usr/bin/$base"
     ln -s "/usr/bin/$base" "$pkgdir/usr/share/omarchy/bin/$base"
   done
+  if [[ -d circle ]]; then
+    install -Dm755 circle/build/omarchy-circle-core "$pkgdir/usr/bin/omarchy-circle-core"
+  fi
+  # Only what build() made: a local source tree can hold old binaries.
+  local mod dir
+  for mod in cmd/*/go.mod; do
+    [[ -f $mod ]] || continue
+    dir="${mod%/go.mod}"
+    install -Dm755 "$dir/build/${dir##*/}-core" -t "$pkgdir/usr/bin/"
+  done
 
   install -d "$pkgdir/usr/share/omarchy"
 
@@ -244,11 +285,33 @@ package() {
   install -Dm644 default/libalpm/hooks/00-omarchy-update-guard.hook "$pkgdir/usr/share/libalpm/hooks/00-omarchy-update-guard.hook"
   install -Dm644 default/libalpm/hooks/10-omarchy-hyprland-reload-pause.hook "$pkgdir/usr/share/libalpm/hooks/10-omarchy-hyprland-reload-pause.hook"
   install -Dm644 default/libalpm/hooks/90-omarchy-hyprland-reload-resume.hook "$pkgdir/usr/share/libalpm/hooks/90-omarchy-hyprland-reload-resume.hook"
+  # Sources with the setuid hook drop the setuid bits Arch ships on mount.cifs
+  # and ksu after every transaction that restores them.
+  if [[ -f default/libalpm/hooks/95-omarchy-strip-setuid.hook ]]; then
+    install -Dm644 default/libalpm/hooks/95-omarchy-strip-setuid.hook "$pkgdir/usr/share/libalpm/hooks/95-omarchy-strip-setuid.hook"
+  fi
   # Sources with per-person blocked apps re-deny them after every transaction,
   # since an upgrade replaces a program and its ACL with it.
   if [[ -f default/libalpm/hooks/95-omarchy-blocked-apps.hook ]]; then
     install -Dm644 default/libalpm/hooks/95-omarchy-blocked-apps.hook "$pkgdir/usr/share/libalpm/hooks/95-omarchy-blocked-apps.hook"
   fi
+  # Sources with hash-gated initcpio rebuilds check Omarchy's initcpio hooks
+  # and /etc/mkinitcpio.conf.d/*.conf after omarchy-settings upgrades and only
+  # rebuild boot images when their content changed.
+  if [[ -f default/libalpm/hooks/91-omarchy-initcpio-rebuild.hook ]]; then
+    install -Dm644 default/libalpm/hooks/91-omarchy-initcpio-rebuild.hook "$pkgdir/usr/share/libalpm/hooks/91-omarchy-initcpio-rebuild.hook"
+  fi
+  # Sources with the boot splash rebuild the boot images when an upgrade
+  # changes the wlroots its sway draws with, which no other hook watches.
+  if [[ -f default/libalpm/hooks/90-omarchy-boot-splash.hook ]]; then
+    install -Dm644 default/libalpm/hooks/90-omarchy-boot-splash.hook "$pkgdir/usr/share/libalpm/hooks/90-omarchy-boot-splash.hook"
+  fi
+  # Omarchy's polkit actions, such as the one per curated app that lets the
+  # machine's own session install it without a password. Each matches a command
+  # under /usr/bin that ships with it.
+  for policy in default/polkit/*.policy; do
+    [[ -f $policy ]] && install -Dm644 "$policy" "$pkgdir/usr/share/polkit-1/actions/${policy##*/}"
+  done
 
   # Target-side setup scripts and package lists used by ISO finalization,
   # first login, future users, migrations, and reinstall/reset commands.
@@ -256,9 +319,23 @@ package() {
 
   # Theme bundles for theme switching.
   cp -a themes "$pkgdir/usr/share/omarchy/"
-  # Their intro videos ship from omarchy-themes-intros, into these same
-  # directories, so they are not downloaded again with every rebuild.
-  rm -rf "$pkgdir"/usr/share/omarchy/themes/*/backgrounds/intros
+  # Their background stills, intro videos and loops ship from
+  # omarchy-themes-backgrounds, omarchy-themes-intros and omarchy-themes-loops,
+  # into these same directories, so they are not downloaded again with every
+  # rebuild and no file belongs to two packages.
+  rm -rf "$pkgdir"/usr/share/omarchy/themes/*/backgrounds
+
+  # Icon sets for the app launcher and dock, picked apart from the theme. A
+  # source from before icon sets has no such tree.
+  if [[ -d icons ]]; then
+    cp -a icons "$pkgdir/usr/share/omarchy/"
+  fi
+
+  # Skins, which dress the whole desktop as another computer. A source from
+  # before them has no such tree.
+  if [[ -d skins ]]; then
+    cp -a skins "$pkgdir/usr/share/omarchy/"
+  fi
 
   # Versioned migrations runner reads from this tree.
   cp -a migrations "$pkgdir/usr/share/omarchy/"

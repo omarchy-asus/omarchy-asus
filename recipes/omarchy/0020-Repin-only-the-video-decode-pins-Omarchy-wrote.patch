@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: rdoupe
 Date: Sun, 18 Oct 2026 04:29:38 -0400
-Subject: [PATCH 20/24] Repin only the video decode pins Omarchy wrote
+Subject: [PATCH 14/21] Repin only the video decode pins Omarchy wrote
 
 The hybrid video decode pins are checked at Hyprland start and refreshed
 when one names a device that is gone or is the NVIDIA GPU. That check
@@ -33,7 +33,7 @@ Found by ai-review on omarchy-asus PR #58.
  3 files changed, 80 insertions(+), 24 deletions(-)
 
 diff --git a/default/hypr/nvidia.lua b/default/hypr/nvidia.lua
-index 1e30f9c2..e5c2d814 100644
+index 0b976f50..115a1da5 100644
 --- a/default/hypr/nvidia.lua
 +++ b/default/hypr/nvidia.lua
 @@ -7,10 +7,14 @@ local nvidia_without_gsp = paths.omarchy_path .. "/bin/omarchy-hw-nvidia-without

@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: rdoupe
 Date: Sun, 18 Oct 2026 03:24:26 -0400
-Subject: [PATCH 02/24] Save power on USB-C chargers on ASUS ROG Zephyrus
+Subject: [PATCH 02/21] Save power on USB-C chargers on ASUS ROG Zephyrus
  laptops
 
 The ACPI adapter reads online for the barrel and for a USB-C charger
@@ -12,6 +12,13 @@ picked there remembered apart from the barrel's.
 
 Backport to v4.5.0-rc1: as on quattro; the new unit is the last entry of
 first-run's per-unit enable loop.
+
+Backport to v4.6.3: upstream's first-run script now enables the units in
+one --no-reload pass and starts them after one daemon-reload; the source
+monitor unit is appended to its units list. The power panel's
+setProfile, rewritten upstream to reflect the choice at once, keeps that
+and names autodetect instead of ac. The manual's sentence goes after
+upstream's new power panel paragraph.
 
 Co-Authored-By: Claude Opus 5.5
 Backport-of: 3ce148092cfb586660879ece87315e4b82c32770
@@ -27,14 +34,14 @@ Backport-of: 8685f47bc5cb9c12b25006da662c92ece8e5a5b7 (fixup)
  bin/omarchy-powerprofiles-set                 |  19 ++-
  bin/omarchy-powerprofiles-source-monitor      |  56 ++++++++
  ...archy-powerprofiles-source-monitor.service |  18 +++
- install/user/first-run/enable-user-units.sh   |   3 +-
+ install/user/first-run/enable-user-units.sh   |   1 +
  manual/36-system-sleep.md                     |   2 +-
  migrations/1792174852.sh                      |  18 +++
  shell/plugins/panels/power/Panel.qml          |   2 +-
  test/shell.d/asus-rog-usbc-power-test.sh      | 135 ++++++++++++++++++
  test/shell.d/powerprofiles-set-test.sh        |   3 +
  .../powerprofiles-source-monitor-test.sh      |  80 +++++++++++
- 11 files changed, 380 insertions(+), 6 deletions(-)
+ 11 files changed, 379 insertions(+), 5 deletions(-)
  create mode 100755 bin/omarchy-hw-asus-rog-usbc-power
  create mode 100755 bin/omarchy-powerprofiles-source-monitor
  create mode 100644 default/systemd/user/omarchy-powerprofiles-source-monitor.service
@@ -237,26 +244,24 @@ index 00000000..4630839a
 +[Install]
 +WantedBy=graphical-session.target
 diff --git a/install/user/first-run/enable-user-units.sh b/install/user/first-run/enable-user-units.sh
-index 0f732622..84b8f621 100755
+index 44e7d45d..cc3b2011 100755
 --- a/install/user/first-run/enable-user-units.sh
 +++ b/install/user/first-run/enable-user-units.sh
-@@ -25,7 +25,8 @@ for unit in \
-   omarchy-sleep-lock.service \
-   omarchy-migrate-notify.service \
-   omarchy-fcitx5.service \
--  omarchy-crash-watch.service; do
-+  omarchy-crash-watch.service \
-+  omarchy-powerprofiles-source-monitor.service; do
-   systemctl --user enable --now "$unit" || failed=1
- done
+@@ -25,6 +25,7 @@ units=(
+   omarchy-fcitx5.service
+   omarchy-crash-watch.service
+   omarchy-clock-resync.timer
++  omarchy-powerprofiles-source-monitor.service
+ )
  
+ failed=0
 diff --git a/manual/36-system-sleep.md b/manual/36-system-sleep.md
-index aa4254e8..f981fd01 100644
+index 210a4e02..3b37966a 100644
 --- a/manual/36-system-sleep.md
 +++ b/manual/36-system-sleep.md
-@@ -8,7 +8,7 @@ On NVIDIA GB10 machines, such as the DGX Spark and the ASUS Ascent GX10, suspend
+@@ -10,7 +10,7 @@ On a laptop, Omarchy remembers your power profile separately for plugged in and
  
- On a laptop, Omarchy remembers your power profile separately for plugged in and running on battery, and switches between the two as you plug and unplug. Out of the box that means performance on AC and balanced on battery.
+ The quickest way to change it is the power panel in the top bar (`Super + Ctrl + P`), which lists the profiles your machine offers. On supported laptops it also sets a charge limit, with a top-up to 100% for when you travel.
  
 -You can see what your machine offers with `omarchy powerprofiles list`, and set the one you want for the state you're currently in with `omarchy powerprofiles set autodetect power-saver`. To set the other state without unplugging anything, name it directly: `omarchy powerprofiles set battery power-saver`. Whatever you pick is what you'll get back the next time you're in that state.
 +You can see what your machine offers with `omarchy powerprofiles list`, and set the one you want for the state you're currently in with `omarchy powerprofiles set autodetect power-saver`. To set the other state without unplugging anything, name it directly: `omarchy powerprofiles set battery power-saver`. Whatever you pick is what you'll get back the next time you're in that state. On an ASUS ROG laptop, a USB-C charger is a state of its own, `usb-c`, apart from the barrel adapter's `ac`: it defaults to balanced, and `omarchy powerprofiles set usb-c performance` sets it from anywhere.
@@ -288,13 +293,13 @@ index 00000000..f1c9ebc6
 +  systemctl --user start omarchy-powerprofiles-source-monitor.service >/dev/null 2>&1 || true
 +fi
 diff --git a/shell/plugins/panels/power/Panel.qml b/shell/plugins/panels/power/Panel.qml
-index c7ceeadd..064c3505 100644
+index 3d1c07fd..8790fcf1 100644
 --- a/shell/plugins/panels/power/Panel.qml
 +++ b/shell/plugins/panels/power/Panel.qml
-@@ -172,7 +172,7 @@ Panel {
- 
-   function setProfile(profile) {
-     if (!profile || actionProc.running) return
+@@ -283,7 +283,7 @@ Panel {
+     activeProfile = profile
+     var idx = profiles.indexOf(profile)
+     if (idx >= 0) profileIndex = idx
 -    actionProc.command = ["omarchy-powerprofiles-set", root.discharging ? "battery" : "ac", profile]
 +    actionProc.command = ["omarchy-powerprofiles-set", root.discharging ? "battery" : "autodetect", profile]
      actionProc.running = true
@@ -442,10 +447,10 @@ index 00000000..8676f80e
 +[[ $(<"$tmp_dir/state/ac") == "balanced" ]] || fail "usb-c <profile> leaves the barrel's profile alone"
 +pass "naming ac or usb-c sets that source's profile from anywhere"
 diff --git a/test/shell.d/powerprofiles-set-test.sh b/test/shell.d/powerprofiles-set-test.sh
-index e71de864..b3c1a2ca 100755
+index d1fcc996..e0cc2103 100755
 --- a/test/shell.d/powerprofiles-set-test.sh
 +++ b/test/shell.d/powerprofiles-set-test.sh
-@@ -35,6 +35,9 @@ chmod +x "$tmp_dir/bin/busctl"
+@@ -39,6 +39,9 @@ chmod +x "$tmp_dir/bin/busctl"
  export PATH="$tmp_dir/bin:$ROOT/bin:$PATH"
  export POWERPROFILES_LOG="$tmp_dir/calls"
  export OMARCHY_POWERPROFILES_STATE_DIR="$tmp_dir/state"

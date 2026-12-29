@@ -16,6 +16,9 @@ the move waits at least 50 ms.
 
 Backport to v4.5.0-rc2: the test's timer stub sits beside upstream's new get_loaded_plugins stub.
 
+Backport to v4.6.3: upstream's test no longer stubs get_loaded_plugins;
+the timer stub stands alone.
+
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---
  default/hypr/workspace-modes.lua              |  8 ++++--
@@ -23,10 +26,10 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
  2 files changed, 30 insertions(+), 3 deletions(-)
 
 diff --git a/default/hypr/workspace-modes.lua b/default/hypr/workspace-modes.lua
-index 07eed9556..9c23142c9 100644
+index 5ff054b6..3585a80a 100644
 --- a/default/hypr/workspace-modes.lua
 +++ b/default/hypr/workspace-modes.lua
-@@ -354,11 +354,15 @@ local function watch()
+@@ -391,11 +391,15 @@ local function watch()
    end)
  
    -- A move is still being committed when this fires, and changing the window's
@@ -45,18 +48,18 @@ index 07eed9556..9c23142c9 100644
  
    -- A fullscreen window is left as it is, so it is arranged once it comes back
 diff --git a/test/shell.d/hyprland-floating-workspaces-test.sh b/test/shell.d/hyprland-floating-workspaces-test.sh
-index 405a07de7..f218e9c72 100755
+index a20a83ad..f6f352a4 100755
 --- a/test/shell.d/hyprland-floating-workspaces-test.sh
 +++ b/test/shell.d/hyprland-floating-workspaces-test.sh
-@@ -223,6 +223,7 @@ local buttons = {}
- local config = { ["input.follow_mouse"] = 1, ["decoration.shadow.enabled"] = false }
+@@ -226,6 +226,7 @@ local buttons = {}
+ local config = { ["decoration.shadow.enabled"] = false }
  local rules = {}
  local placed = {}
 +local timeouts = {}
  local active = { id = 1 }
  local titlebars_installed = os.getenv("TITLEBARS_INSTALLED") == "1"
  
-@@ -321,7 +322,10 @@ hl = {
+@@ -329,7 +330,10 @@ hl = {
      subscriptions[event] = subscriptions[event] or {}
      table.insert(subscriptions[event], callback)
    end,
@@ -65,10 +68,10 @@ index 405a07de7..f218e9c72 100755
 +    table.insert(timeouts, options and options.timeout)
 +    callback()
 +  end,
-   get_loaded_plugins = function()
-     return os.getenv("HYPRBARS_RESIDENT") == "1" and { { name = "hyprbars" } } or {}
-   end,
-@@ -363,6 +367,7 @@ function state()
+   get_active_workspace = function() return active end,
+   get_config = function(key) return config[key] end,
+   config = function(values)
+@@ -368,6 +372,7 @@ function state()
      rules = rules,
      placed = placed,
      subscriptions = subscriptions,
@@ -76,7 +79,7 @@ index 405a07de7..f218e9c72 100755
      active = active,
    }
  end
-@@ -670,6 +675,24 @@ assert(not moving.floating, "a window carried to a tiled workspace kept floating
+@@ -696,6 +701,24 @@ assert(not moving.floating, "a window carried to a tiled workspace kept floating
  fi
  pass "the mode leaves windows on their way to a special workspace alone"
  
@@ -101,6 +104,3 @@ index 405a07de7..f218e9c72 100755
  # Titlebars: asked for only when installed, and themed once loaded.
  if ! run_lua '
  window("0x1", 1)
--- 
-2.56.0
-

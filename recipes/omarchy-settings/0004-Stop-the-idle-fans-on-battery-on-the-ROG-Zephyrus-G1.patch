@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: rdoupe
 Date: Sun, 18 Oct 2026 03:26:17 -0400
-Subject: [PATCH 04/24] Stop the idle fans on battery on the ROG Zephyrus G16
+Subject: [PATCH 04/21] Stop the idle fans on battery on the ROG Zephyrus G16
  GA605KM
 
 In balanced its fans spin at 2000-3800 rpm even idle and cool. On battery

@@ -1,8 +1,8 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: rdoupe <1207041+rdoupe@users.noreply.github.com>
 Date: Sat, 24 Oct 2026 04:07:04 -0400
-Subject: [PATCH] Swap the G16 Control widget's dead link for the omarchy-asus
- plugin
+Subject: [PATCH 18/21] Swap the G16 Control widget's dead link for the
+ omarchy-asus plugin
 
 The asus-zephyrus-g16-control package linked its bar widget into
 ~/.config/omarchy/plugins from /usr/share under the id omarchy-asus.g16.
@@ -31,7 +31,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
 diff --git a/migrations/1792824363.sh b/migrations/1792824363.sh
 new file mode 100644
-index 000000000..c1d57944a
+index 00000000..c1d57944
 --- /dev/null
 +++ b/migrations/1792824363.sh
 @@ -0,0 +1,31 @@
@@ -68,7 +68,7 @@ index 000000000..c1d57944a
 +fi
 diff --git a/test/shell.d/g16-widget-plugin-migration-test.sh b/test/shell.d/g16-widget-plugin-migration-test.sh
 new file mode 100755
-index 000000000..ec45e43b1
+index 00000000..ec45e43b
 --- /dev/null
 +++ b/test/shell.d/g16-widget-plugin-migration-test.sh
 @@ -0,0 +1,131 @@
@@ -203,6 +203,3 @@ index 000000000..ec45e43b1
 +run_migration
 +[[ -L $link && ! -s $CALLS ]] || fail "migration leaves a link of the user's own under that id alone"
 +pass "migration leaves a link of the user's own under that id alone"
--- 
-2.56.0
-

@@ -72,10 +72,8 @@ An upstream state that changes is updated here, with the date it was checked.
 | [HDMI software cursor](#omarchy-0005-hdmi-cursor) | omarchy | 0005, 0019 | both | not submitted |
 | [hybrid video decode on the iGPU](#omarchy-0006-hybrid-video-decode) | omarchy | 0006-0008, 0020, 0023 | both | not submitted |
 | [ALC285 Master at 100%](#omarchy-0009-alc285-master) | omarchy | 0009 | both | not submitted |
-| [rtkit on x86_64](#omarchy-0010-rtkit) | omarchy | 0010-0011, 0022 | both | open |
 | [no NVIDIA early load in the initramfs](#omarchy-0012-initramfs) | omarchy | 0012-0013, 0021 | both | open |
 | [Tailscale panel](#omarchy-0016-tailscale) | omarchy | 0016 | both | open / merged-unreleased |
-| [clamshell state from logind events](#omarchy-0017-monitor-watch-logind) | omarchy | 0017 | both | not submitted |
 | [stranded lock recovered while voxtype runs](#omarchy-0024-stranded-lock) | omarchy | 0024, 0027 | both (0027 RC only) | open |
 | [G16 Control widget's dead link swapped for the plugin](#omarchy-0025-widget-link) | omarchy | 0025 | RC only | ours-only |
 | [the RTX stays asleep while apps start](#omarchy-0026-rtx-asleep-at-app-start) | omarchy | 0026 | RC only | not submitted |
@@ -952,14 +950,19 @@ For a human to post to hyprwm/Hyprland (a pull request with the patch, or a Disc
 
 ## Omarchy: omarchy and omarchy-settings
 
-RC 4.5.0rc3-1.102 (`main`, from fork branch `asus/v4-5-0-rc2`), Quattro 4.0.6-1.3 (from
-`asus/v4-0-5`). Both packages build from the same source tree and carry the **same** patch list
+4.6.3-1.101 (`main`, Quattro, promoted to RC; from fork branch `asus/v4-6-3`, the
+`asus/v4-5-0-rc2` series moved onto `v4.6.3`). Both packages build from the same source tree and carry the **same** patch list
 (their `DELTA` files stay in lockstep, and they publish as one cohort). Their migrations apply the
 fixes that live in user config or `/etc` on `omarchy update`, and leave fixes made by hand alone.
 The patch table, the migrations and the rebase steps are in `recipes/omarchy/NOTES.md`; each fix's
 topic branch is on [omarchy-asus/omarchy](https://github.com/omarchy-asus/omarchy). ASUS patches
 are numbered `0001...`; fixes to Omarchy's own software that don't help the hardware are the
 `general-` series, carried without a separate approval and kept apart from the ASUS series.
+
+On 4.6.3 upstream removed `test/shell.d/hw-nvidia-test.sh` and other hardware tests
+(omacom/omarchy#19904), so the cases 0005, 0007, 0008 and 0026 had added there went with it; the
+entries below that cite it describe the 4.5 series. Their own test files (`hyprland-hybrid-cursor-test.sh`,
+`hybrid-video-decode-test.sh`, `launch-all-gpus-test.sh`) stay.
 
 <a id="omarchy-0001-asusd-hand-off"></a>
 ### asusd profile/EPP hand-off (0001)
@@ -1390,31 +1393,6 @@ bullets.)
 >
 > This pull request was written with Claude Code.
 
-<a id="omarchy-0010-rtkit"></a>
-### rtkit on x86_64 (0010-0011, 0022)
-
-- **Component:** `omarchy`/`omarchy-settings`, patches 0010-0011 (the two commits of
-  omacom/omarchy#12428, taken as is) and 0022 (ours: restart the portal and PipeWire only for a
-  session that started without rtkit). Migration `1789747667`. Both channels.
-- **Fixes:** rtkit was only in Omarchy's aarch64 package list, so on a fresh x86_64 install no
-  PipeWire thread ran realtime. With rtkit, PipeWire's data loop runs SCHED_RR at priority 20.
-  After installing rtkit, `xdg-desktop-portal` must restart before PipeWire, or PipeWire clients
-  take a hard `RLIMIT_RTTIME` of 0 from the stale portal (omacom/omarchy#12443).
-- **Test:** `pacman -Q rtkit`; the portal's `RTTimeUSecMax` (`busctl --user get-property ...
-  org.freedesktop.portal.Realtime RTTimeUSecMax`) is 200000; while audio plays, `ps -eLo
-  pid,cls,rtprio,comm | grep -E 'pipewire|data-loop'` shows RR 20. Not yet verified on the G16.
-- **Upstream: open.** We carry another contributor's PR,
-  [omacom/omarchy#12428](https://github.com/omacom/omarchy/pull/12428) "Install rtkit so PipeWire
-  gets realtime priority". As of 2026-10-18: head `dac602f5`, merges cleanly, no maintainer
-  decision. Omarchy's review bot (2026-10-01) ran it in a VM and pushed `dac602f5` (rtkit moves to
-  `omarchy-base.packages`, and the migration try-restarts `xdg-desktop-portal` before PipeWire); it
-  says (2026-10-04) that merged omacom/omarchy#12958 doesn't replace this PR; a contributor
-  (2026-10-12) calls it ready. #12428 adds rtkit to the base list without removing the aarch64
-  entry, so aarch64 lists it twice (harmless; worth a line on a rebase). 0022 is ours, not on that
-  PR. Optional: a comment on #12428 with G16 results; a human decides.
-- **Drop when:** #12428 is in an Omarchy release we build from (and 0022 with it, or upstreamed).
-- **Notes:** formerly tracked in issue #28.
-
 <a id="omarchy-0012-initramfs"></a>
 ### No NVIDIA early load in the initramfs on hybrids (0012-0013, 0021)
 
@@ -1451,14 +1429,15 @@ bullets.)
 <a id="omarchy-0016-tailscale"></a>
 ### Tailscale panel (0016)
 
-- **Component:** `omarchy`/`omarchy-settings`, patch 0016. Both channels, different versions:
-  - **RC** (since 1.102, #250): the bar follows tailscaled's IPN bus (one `tailscale debug
-    watch-ipn` per panel) and runs no client while the panel is closed; the open panel refreshes
-    everything on its interval. Fork commits `cf5cf22a` + `2a1d84b0` + `d3e137d8` on
-    `asus/v4-5-0-rc1`, squashed. Since 4.5.0rc2-1.101 it sits on top of #7623 (below), whose
-    light closed-panel poll the IPN-bus watch replaces; opening the panel fetches every peer.
-  - **Quattro:** polls only `tailscale status` while the panel is closed (fork branch
-    `perf/tailscale-poll`, `1b780450`).
+- **Component:** `omarchy`/`omarchy-settings`, patch 0016. Both channels (one build since the
+  Omarchy 4.5 stable switch, #411). The bar follows tailscaled's IPN bus (one `tailscale debug
+  watch-ipn` per panel) and runs no client while the panel is closed; the open panel refreshes
+  everything on its interval. Fork commits `cf5cf22a` + `2a1d84b0` + `d3e137d8` on
+  `asus/v4-5-0-rc1`, squashed. Since 4.5.0rc2-1.101 it sits on top of #7623 (below), whose
+  light closed-panel poll the IPN-bus watch replaces. Since 4.6.3-1.101 (`asus/v4-6-3`) it uses
+  upstream's `peersWanted` (omacom/omarchy#19970, in v4.6.0, which also fetches exit nodes and
+  accounts only while the panel wants peers) for the open-panel refresh and timer, in place of
+  our own `panelOpen`.
 - **Fixes:** the Tailscale bar panel polled full Tailscale state even with the panel closed, which
   kept waking the CPU on battery.
 - **Test:** with the panel closed, `sudo powertop` or `pidstat -p $(pgrep -d, tailscale) 5` shows
@@ -1492,59 +1471,10 @@ bullets.)
   restarts, and a slow reader gets one ErrMessage and is dropped (tailscale/tailscale#20062):
   restart with backoff and take the initial state on every connect; the stream is silent while the
   tailnet is idle, so no idle timeout (tailscale/tailscale#21220).
-- **Drop when:** RC: once a 4.5 tag contains `c872d57cf`, 0016 shrinks to the IPN-bus watcher; it
-  drops when #9894 (or an equivalent watcher) is released. Quattro: 0016 drops when a stable
-  release has `c872d57cf`.
+- **Drop when:** #9894 (or an equivalent watcher that stops the closed-panel poll) is in an
+  Omarchy release we build from. Checked 2026-12-29: v4.6.3 still polls `tailscale status` every
+  30 s with the panel closed.
 - **Notes:** formerly tracked in issue #31.
-
-<a id="omarchy-0017-monitor-watch-logind"></a>
-### Clamshell state from logind events (0017)
-
-- **Component:** `omarchy`/`omarchy-settings`, patch 0017 (`bin/omarchy-hyprland-monitor-watch`).
-  Both channels. Fork branch `perf/monitor-watch-logind` (`092904dd` plus fixup `58a8d2e1`).
-- **Fixes:** while docked, the monitor watcher re-ran the whole clamshell sync (hyprctl, jq,
-  flock) every 2 s as a backstop for lid drift, about 6% of a core for as long as an external
-  display is attached. The change listens to logind's `PrepareForSleep(false)` and `LidClosed`
-  changes instead.
-- **Test (G16, needed before submitting):** HDMI attached and idle: `top` shows no 2 s loop and the
-  watcher's CPU drops from about 6% of a core; close and open the lid while docked: the internal
-  panel goes off and back on; suspend and resume while docked: the state is right after resume;
-  `busctl monitor org.freedesktop.login1` shows `PropertiesChanged` for `LidClosed` (inferred from
-  introspection so far); restart logind: the watcher restarts its monitor.
-- **Upstream: not submitted.** Upstream `quattro` still has the `sleep 2` loop. Open PRs, not
-  ours, that touch the watcher: omacom/omarchy#14711 "Lock when a closed-lid session loses its last
-  external display" (conflicts; if it lands, rebase onto it), omacom/omarchy#15542 "Stop reloading
-  for an internal panel no reload can fix" (merges cleanly), omacom/omarchy#14780 (tests only).
-  Squash the fixup before opening.
-- **Drop when:** an equivalent change is in an Omarchy release we build from.
-- **Notes:** formerly tracked in issue #32.
-
-#### Upstream report draft
-
-omacom/omarchy, PR against `quattro`. Not opened; a human decides.
-
-> **Title:** Reconcile clamshell state on logind events instead of a 2s poll
->
-> While a laptop is docked, the monitor watcher re-runs the whole clamshell sync (hyprctl, jq,
-> flock and friends) every 2 seconds, as a backstop for lid drift that the Hyprland binds can miss,
-> mostly across suspend. That costs about 6% of a core for as long as an external display is
-> attached.
->
-> This listens to logind instead. Drift can happen at two moments: on resume, which logind signals
-> with `PrepareForSleep(false)`, and when the `LidClosed` property changes. Each runs the same sync
-> with the delayed retries a monitor change gets. Only a laptop listens, as before, when the
-> backstop ran only on a docked laptop. The listener is started again if it exits, for example when
-> logind restarts. logind announces `LidClosed` with `PropertiesChanged`; its introspection marks
-> only `Docked` and `OnExternalPower` as not emitting.
->
-> **Tests.** New `monitor-watch-events-test.sh`. The lid-inhibit, monitor-modeless and
-> monitor-recovery tests are updated. `./test/all` shows no new failures against stock `quattro`.
-> On hardware: lid close and open, and suspend and resume while docked, on an ASUS ROG Zephyrus G16
-> (fill in after the G16 run).
->
-> Overlaps #14711 in `bin/omarchy-hyprland-monitor-watch`. Whichever lands second needs a rebase.
->
-> This pull request was written with Claude Code.
 
 <a id="omarchy-0024-stranded-lock"></a>
 ### Stranded lock recovered while voxtype's OSD runs (0024, 0027)
@@ -2413,6 +2343,8 @@ Work still in issues, not in any recipe on `main` today:
 | 0481, amdgpu display power backports (an orphaned pipe torn down on boot for s0i3, `98e08a815ef6`; CACP for the OLED eDP, hand-ported from `7b0cc3085216`) | linux-omarchy, both channels | linux-omarchy 1:7.3.11-2.101 | both commits are in mainline 7.3 (by 7.3-rc1), so in the 7.3.11 base: the patch no longer applies (reversed) and 7.3's `amdgpu_dm_backlight.c` has `panel_power_savings` with CACP. Formerly issue #46 |
 | 0003, nvkms semaphore-surface callback leak (NVIDIA/open-gpu-kernel-modules#1368) | nvidia-open-dkms (and its copy on linux-omarchy's prebuilt modules), both channels | nvidia-open-dkms 620.85.02-7.101, linux-omarchy 1:7.3.11-2.101 | NVIDIA's 620.85.02 release frees the callback record itself (`nvKmsKapiFree(cb)` in the `NVOS_STATUS_ERROR_ALREADY_SIGNALLED` case of `nvkms-kapi-sync.c`), the same one line as the patch; the pull request is still open because NVIDIA lands fixes through its releases. Formerly issue #13 |
 | 9900, EXPERIMENTAL Zen 5c-first soft park (five default-off scheduler knobs: amd_hfi ranking, soft wakeup preference, workload-class steering, SMT packing, NOHZ idle balancer) | linux-omarchy, both channels, ours-only | RC linux-omarchy 7.2.8-9.112; Quattro keeps its frozen build until it picks up the trunk | the battery A/B (#10, 2026-10-27, console only on the G16) found no win at idle: ranking efficiency or inverted, wake_preferred all and wake_pack each within 0.03 W of stock, all three together 0.14 W worse; RAPL package power is only 0.36-0.43 W at idle, so the cores have almost nothing left to save. The light-load half was not run; the CPU-setting A/B (#328) found nothing under light load either |
+| 0010-0011 and 0022, rtkit on x86_64 and restarting the portal and PipeWire only for a session that started without it (#28) | omarchy, both channels | 4.6.3-1.101 | upstream's omacom/omarchy#16824 (`b58e5b999`, in v4.6.0) carries #12428's two commits, and its `omarchy-realtime-repair` restarts a portal only while it still reports a zero realtime budget, which covers 0022 |
+| 0017, clamshell state from logind events instead of a 2 s poll (#32) | omarchy, both channels | 4.6.3-1.101 | upstream's omacom/omarchy#20692 (`e05386065`, in v4.6.0) watches logind's lid and resume signals itself, with a 60 s backstop |
 | 0028, the lock takes typing after an NVIDIA VT switch (#302, #393) | omarchy RC | RC 4.5.0-3.101 | upstream's omacom/omarchy#17277 (`00e4a1223` on `v4-5-0`) is in v4.5.0, the release this build is based on. It made `LockView.qml` give the password field its focus back after a VT switch and the first blank countdown after a resume 15 s; Hyprland's [seat-leave](#hyprland-seat-leave) patch stays for other Qt windows |
 | 0014-0015, webcam menu guard from udev | omarchy, both channels | RC 4.5.0-3.101; Quattro with its move to the 4.5 recipes (#411) | upstream's omacom/omarchy#15910 (`7388fe251` on `v4-5-0`, merged on `quattro` as `2afe8589`) is in v4.5.0, with the same `bin/omarchy-hw-webcam` RC's patches made (Quattro's older 0015, `6c7d7001` alone, lacked #15910's v4l2loopback fix). Measured on the G16 at `6c7d7001`: 125 ms per call with the camera awake about 2.6 s, against about 5.5 ms with it left suspended. Formerly issue #30 |
 | general-0003, the lock's password field lost the keyboard after a suspend (#295) | omarchy RC | RC 4.5.0rc1-1.110 (#306) | the Hyprland seat fix ([seat-leave](#hyprland-seat-leave)) sends `wl_keyboard.leave`, so Qt re-activates the lock window with stock `LockView.qml`; reverted on the fork by `b5af08c6` |

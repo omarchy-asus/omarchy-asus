@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: rdoupe
 Date: Sun, 18 Oct 2026 03:26:37 -0400
-Subject: [PATCH 05/24] Use a software cursor while a monitor on the NVIDIA GPU
+Subject: [PATCH 05/21] Use a software cursor while a monitor on the NVIDIA GPU
  is plugged into a hybrid laptop
 
 On a hybrid the iGPU renders, but ports such as HDMI are often wired to
@@ -19,6 +19,9 @@ and goes back to auto when the last one is unplugged, so the panel keeps
 its hardware cursor. It reads cached sysfs only, reacts to monitor,
 start and reload events, and leaves a value the user set alone.
 
+Backport to v4.6.3: upstream removed test/shell.d/hw-nvidia-test.sh
+(omacom/omarchy#19904), so the DRM-path export for it went.
+
 Co-Authored-By: Claude Opus 5.5
 Backport-of: 942c3e771bfc3ceba6f3007079edc9522463fc75
 
@@ -26,9 +29,8 @@ Backport-of: 942c3e771bfc3ceba6f3007079edc9522463fc75
 ---
  default/hypr/hybrid-cursor.lua              | 108 ++++++++++++++++++++
  default/hypr/nvidia.lua                     |   2 +
- test/shell.d/hw-nvidia-test.sh              |   2 +-
  test/shell.d/hyprland-hybrid-cursor-test.sh |  90 ++++++++++++++++
- 4 files changed, 201 insertions(+), 1 deletion(-)
+ 3 files changed, 200 insertions(+)
  create mode 100644 default/hypr/hybrid-cursor.lua
  create mode 100644 test/shell.d/hyprland-hybrid-cursor-test.sh
 
@@ -147,29 +149,16 @@ index 00000000..da81bdf2
 +hl.on("hyprland.start", apply)
 +hl.on("config.reloaded", on_reload)
 diff --git a/default/hypr/nvidia.lua b/default/hypr/nvidia.lua
-index a3a15546..10abeeeb 100644
+index a42d49f6..e5a6c136 100644
 --- a/default/hypr/nvidia.lua
 +++ b/default/hypr/nvidia.lua
-@@ -25,4 +25,6 @@ if o.shell_succeeds(o.shell_quote(nvidia)) then
+@@ -32,4 +32,6 @@ if o.shell_succeeds(o.shell_quote(nvidia)) then
        hl.env("__GLX_VENDOR_LIBRARY_NAME", "nvidia")
      end
    end
 +
 +  require("default.hypr.hybrid-cursor")
  end
-diff --git a/test/shell.d/hw-nvidia-test.sh b/test/shell.d/hw-nvidia-test.sh
-index eba3f7ab..f0ec8e20 100755
---- a/test/shell.d/hw-nvidia-test.sh
-+++ b/test/shell.d/hw-nvidia-test.sh
-@@ -7,7 +7,7 @@ require_command lua
- 
- tmp_dir=$(mktemp -d)
- trap 'rm -rf "$tmp_dir"' EXIT
--export OMARCHY_PCI_DEVICES_PATH="$tmp_dir/devices" OMARCHY_PATH="$ROOT" PATH="$ROOT/bin:$PATH"
-+export OMARCHY_PCI_DEVICES_PATH="$tmp_dir/devices" OMARCHY_DRM_PATH="$tmp_dir/drm" OMARCHY_PATH="$ROOT" PATH="$ROOT/bin:$PATH"
- 
- # Exit statuses, expected NVD_BACKEND/LIBVA/GLX values, then vendor:device:class[:boot_vga].
- while IFS='|' read -r description nvidia gsp without_gsp display expected_env devices; do
 diff --git a/test/shell.d/hyprland-hybrid-cursor-test.sh b/test/shell.d/hyprland-hybrid-cursor-test.sh
 new file mode 100644
 index 00000000..c9e73e6f
