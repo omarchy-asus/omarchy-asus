@@ -1,0 +1,33 @@
+--- a/PKGBUILD
++++ b/PKGBUILD
+@@ -13,7 +13,7 @@
+ pkgname=nvidia-open-dkms
+ pkgver=620.85.02
+ pkgrel=7
+-pkgdesc="NVIDIA open kernel modules - module sources"
++pkgdesc="NVIDIA open kernel modules - module sources (omarchy-asus build)"
+ arch=('aarch64' 'x86_64')
+ url="https://www.nvidia.com/"
+ license=('MIT AND GPL-2.0-only')
+@@ -126,6 +126,21 @@
+     # nv_drm_revoke_modeset_permission() (NVIDIA PR #1280).
+     patch --batch --fuzz=0 -p1 < "$srcdir/0018-nvidia-drm-check-state-before-put-in-revoke-modeset-permission.patch"
+ 
++    # omarchy-asus: NVIDIA/open-gpu-kernel-modules#1412. After a hibernation image
++    # is written, nv_pci_shutdown() skips the teardown while the GPU is still
++    # suspended, so power-off no longer hangs.
++    patch --batch --fuzz=0 -p1 < "$srcdir/0001-nvidia-skip-teardown-in-nv_pci_shutdown-while-hibernate-suspended.patch"
++
++    # omarchy-asus: NVIDIA/open-gpu-kernel-modules#1299. NVPCF notifications wait
++    # while the GPU is runtime-suspended and replay on resume, so the dGPU no
++    # longer wakes from D3cold for every 1% battery change.
++    patch --batch --fuzz=0 -p1 < "$srcdir/0002-nvidia-defer-NVPCF-notify-while-runtime-suspended.patch"
++
++    # omarchy-asus: a connected HDMI connector with no EDID (a stale connect
++    # state after hibernate resume) reports disconnected, so no phantom output
++    # keeps the dGPU awake.
++    patch --batch --fuzz=0 -p1 < "$srcdir/0004-nvidia-drm-report-HDMI-without-EDID-as-disconnected.patch"
++
+     # The remaining patches are ARM-only.
+     [[ $CARCH == aarch64 ]] || return 0
+ 

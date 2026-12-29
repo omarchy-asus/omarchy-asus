@@ -1,9 +1,9 @@
 diff --git a/kernel-open/nvidia-drm/nvidia-drm-connector.c b/kernel-open/nvidia-drm/nvidia-drm-connector.c
 --- a/kernel-open/nvidia-drm/nvidia-drm-connector.c
 +++ b/kernel-open/nvidia-drm/nvidia-drm-connector.c
-@@ -179,6 +179,26 @@
-     drm_connector_set_vrr_capable_property(&nv_connector->base, pDetectParams->vrrSupported ? true : false);
- #endif
+@@ -232,6 +232,26 @@
+     nv_drm_connector_set_allm_capable(nv_connector,
+                                       pDetectParams->allmCapable);
  
 +    /*
 +     * An HDMI sink always provides an EDID over DDC.  If RM reports the

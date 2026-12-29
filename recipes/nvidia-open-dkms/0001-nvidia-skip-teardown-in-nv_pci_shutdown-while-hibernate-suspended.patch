@@ -1,7 +1,7 @@
 diff --git a/kernel-open/nvidia/nv-pci.c b/kernel-open/nvidia/nv-pci.c
 --- a/kernel-open/nvidia/nv-pci.c
 +++ b/kernel-open/nvidia/nv-pci.c
-@@ -2978,6 +2978,18 @@
+@@ -1873,6 +1873,18 @@
          return;
      }
  

@@ -1,12 +1,15 @@
 # How recipes/nvidia-open-dkms differs from upstream; bin/rebase-recipe re-applies it to
-# each new upstream release (see its --help for the format).
-# Our PKGBUILD is Arch's nvidia-utils trimmed to the nvidia-open-dkms split, so it is a
-# template: only pkgver/pkgrel and the checksums follow upstream. arch/PKGBUILD is
-# refreshed to upstream's so a reviewer can diff what Arch changed.
-upstream arch nvidia-utils
-mode template
-reference arch/PKGBUILD
-patch 0001-nvidia-skip-teardown-in-nv_pci_shutdown-while-hibernate-suspended.patch template
-patch 0002-nvidia-defer-NVPCF-notify-while-runtime-suspended.patch template
-patch 0003-nvidia-modeset-free-semaphore-surface-callback-when-already-signalled.patch template
-patch 0004-nvidia-drm-report-HDMI-without-EDID-as-disconnected.patch template
+# each new upstream release (see its --help for the format, NOTES.md for the why).
+# Upstream is Omarchy's own nvidia-open-dkms (omarchy-pkgs), which Omarchy's repo serves
+# ahead of Arch's and which carries Omarchy's own NVIDIA patches. We take it as is and add
+# our patches. Upstream's prepare() returns early on x86_64 before its ARM-only patches,
+# so a patch appended at the end of prepare() would never run: pkgbuild-asus-patches.diff
+# applies ours just before that return (and labels pkgdesc); `patch ... end` only adds
+# them to source=().
+upstream omarchy-pkgs pkgbuilds/nvidia-open-dkms
+mode overlay
+keep NOTES.md UPSTREAM_PRS INSTALL.md .gitignore
+pkgbuild-patch pkgbuild-asus-patches.diff
+patch 0001-nvidia-skip-teardown-in-nv_pci_shutdown-while-hibernate-suspended.patch end
+patch 0002-nvidia-defer-NVPCF-notify-while-runtime-suspended.patch end
+patch 0004-nvidia-drm-report-HDMI-without-EDID-as-disconnected.patch end

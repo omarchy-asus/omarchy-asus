@@ -61,8 +61,7 @@ An upstream state that changes is updated here, with the date it was checked.
 | [EXPERIMENTAL debugfs to send the SMU AllowZstates message](#kernel-9910-smu-allow-zstates) | linux-omarchy | 9910 | RC only | ours-only |
 | [hibernate power-off](#nvidia-0001-hibernate-power-off) | nvidia-open-dkms | 0001 | both | open |
 | [NVPCF defer (+refcount fix)](#nvidia-0002-nvpcf-defer) | nvidia-open-dkms | 0002 | both | open |
-| [nvkms semaphore leak](#nvidia-0003-semaphore-leak) | nvidia-open-dkms | 0003 | both | open |
-| [HDMI with no EDID is disconnected](#nvidia-0004-hdmi-no-edid) | nvidia-open-dkms | 0004 | RC only | not submitted |
+| [HDMI with no EDID is disconnected](#nvidia-0004-hdmi-no-edid) | nvidia-open-dkms | 0004 | both | not submitted |
 | [reconnect render offset](#hyprland-reconnect-render-offset) | hyprland | `reconnect-render-offset.patch` | both | merged-released (0.57), kept until the G16 test |
 | [wl_keyboard.leave before the seat loses its keyboard](#hyprland-seat-leave) | hyprland | `seat-leave-on-capability-loss.patch` | RC only | not submitted |
 | [sandboxed clients can bind a removed wl_output global](#hyprland-output-defunct-global-unprivileged) | hyprland | `output-defunct-global-unprivileged.patch` | main (Quattro) | not submitted |
@@ -692,10 +691,13 @@ Add the `Assisted-by:` tag the kernel's rules on AI assistants ask for.
 
 ## NVIDIA: nvidia-open-dkms
 
-615.78.08: RC 1.102, Quattro 1.3. `recipes/nvidia-open-dkms/UPSTREAM_PRS` lists 0001-0003, so the
-daily check reports their pull requests' state. When no patch is left, unpublish the package.
+620.85.02-7.101, on Omarchy's own `nvidia-open-dkms` (omacom/omarchy-pkgs, which Omarchy's repo
+serves ahead of Arch's; up to 615.78.08 the recipe was Arch's `nvidia-utils` trimmed to the DKMS
+split), so Omarchy's own NVIDIA patches ship in ours too. `recipes/nvidia-open-dkms/UPSTREAM_PRS`
+lists 0001-0002, so the daily check reports their pull requests' state. When no patch is left,
+unpublish the package.
 
-Since linux-omarchy 7.2.15-4.102 the same four patches are also applied to the NVIDIA modules
+Since linux-omarchy 7.2.15-4.102 the same patches are also applied to the NVIDIA modules
 upstream now prebuilds in the kernel recipe (`linux-omarchy-nvidia-open`, which conflicts with
 `nvidia-open-dkms`), as `recipes/linux-omarchy/nvidia-000N-*.diff`. Refreshing or dropping a
 patch here does the same to its copy there, in the same pull request
@@ -711,7 +713,7 @@ patch here does the same to its copy there, in the same pull request
 - **Test:** `modinfo nvidia | grep ^version`; `systemctl hibernate` must fully power off (power LED
   off, fans stop) within seconds of the image being written; power on and resume into the session.
 - **Upstream: open.** [NVIDIA/open-gpu-kernel-modules#1412](https://github.com/NVIDIA/open-gpu-kernel-modules/pull/1412), not merged; the CLA is not signed yet.
-- **Drop when:** an NVIDIA release with #1412 (or an equivalent fix) reaches Arch's
+- **Drop when:** an NVIDIA release with #1412 (or an equivalent fix) reaches Omarchy's
   `nvidia-open-dkms`.
 - **Notes:** formerly tracked in issue #11.
 
@@ -730,30 +732,15 @@ patch here does the same to its copy there, in the same pull request
   plug-in causes on purpose, such as nvidia-powerd). Without the patch it flips to `active` on
   each change.
 - **Upstream: open.** [NVIDIA/open-gpu-kernel-modules#1299](https://github.com/NVIDIA/open-gpu-kernel-modules/pull/1299), not merged.
-- **Drop when:** an NVIDIA release with both #1299 commits reaches Arch.
+- **Drop when:** an NVIDIA release with both #1299 commits reaches Omarchy's `nvidia-open-dkms`.
 - **Notes:** formerly tracked in issue #12.
-
-<a id="nvidia-0003-semaphore-leak"></a>
-### nvkms semaphore leak (0003, NVIDIA/open-gpu-kernel-modules#1368)
-
-- **Component:** `nvidia-open-dkms`, patch 0003. Both channels, carried since 615.78.08-1.2 (#2).
-  omacom/omarchy-pkgs ships the same patch in its aarch64 `nvidia-open-dkms`.
-- **Fixes:** `nvKmsKapiRegisterSemaphoreSurfaceCallback()` leaks its callback record when RM
-  answers `NVOS_STATUS_ERROR_ALREADY_SIGNALLED`. Under explicit sync on Wayland that is nearly
-  every composited frame: about 40 bytes of kmalloc-64 per frame, 2.2 GB of unreclaimable slab
-  over 4.5 days as measured by the #1368 author. The fix is one `nvKmsKapiFree(cb);`.
-- **Test:** use Hyprland normally for several hours, sampling `sudo grep kmalloc-64
-  /proc/slabinfo` (or `slabtop -o`) and `SUnreclaim` in `/proc/meminfo` every hour: they grow
-  steadily without the patch, and stay flat with it.
-- **Upstream: open.** [NVIDIA/open-gpu-kernel-modules#1368](https://github.com/NVIDIA/open-gpu-kernel-modules/pull/1368), not merged.
-- **Drop when:** an NVIDIA release with #1368 reaches Arch.
-- **Notes:** formerly tracked in issue #13.
 
 <a id="nvidia-0004-hdmi-no-edid"></a>
 ### An HDMI port with no EDID reports disconnected (0004)
 
 - **Component:** `nvidia-open-dkms`, `0004-nvidia-drm-report-HDMI-without-EDID-as-disconnected.patch`.
-  RC only (1.102, #286).
+  Both channels since main builds for Quattro (RC 615.78.08-1.102, #286); on 620.85.02 its context
+  moved past the new ALLM-capable call, the check itself is unchanged.
 - **Fixes:** after a hibernation resume, the RTX's HDMI port reported a phantom monitor with
   nothing plugged in, which lit a phantom output and kept the dGPU awake. An HDMI sink always
   provides an EDID, so a connected HDMI connector with no EDID (and no force or EDID override) is
@@ -2461,6 +2448,7 @@ Work still in issues, not in any recipe on `main` today:
 | hyprland `output-late-bind-inert.patch`, late binds to removed outputs are inert (#422) | hyprland, both channels | hyprland 0.57.2-12.101 | backport of Hyprland `c7932c6ef` + `5b6b75ac5`, both in 0.57.2 (the patch reverse-applies there) |
 | hyprland `output-global-destroy-delay.patch`, removed wl_output globals destroyed 5 s later (#422) | hyprland, both channels | hyprland 0.57.2-12.101 | Omarchy's hyprland recipe carries the same fix as `wl-output-global-grace.patch` (5 s, as wlroots; omacom/omarchy-pkgs `pkgbuilds/hyprland`), taken over ours; the sandboxed-client part it lacks stays as [output-defunct-global-unprivileged](#hyprland-output-defunct-global-unprivileged) |
 | hyprland `session-lock-removed-output.patch`, lock surfaces on removed outputs are inert (#131) | hyprland, main (Quattro) | hyprland 0.57.2-12.101 | hyprwm/Hyprland#16784 (`8b6f4329` on `main`, `518be87e` on the release branch) is in 0.57.1, so in 0.57.2 |
+| 0003, nvkms semaphore-surface callback leak (NVIDIA/open-gpu-kernel-modules#1368) | nvidia-open-dkms (and its copy on linux-omarchy's prebuilt modules), both channels | nvidia-open-dkms 620.85.02-7.101, linux-omarchy 1:7.3.11-2.101 | NVIDIA's 620.85.02 release frees the callback record itself (`nvKmsKapiFree(cb)` in the `NVOS_STATUS_ERROR_ALREADY_SIGNALLED` case of `nvkms-kapi-sync.c`), the same one line as the patch; the pull request is still open because NVIDIA lands fixes through its releases. Formerly issue #13 |
 | 9900, EXPERIMENTAL Zen 5c-first soft park (five default-off scheduler knobs: amd_hfi ranking, soft wakeup preference, workload-class steering, SMT packing, NOHZ idle balancer) | linux-omarchy, both channels, ours-only | RC linux-omarchy 7.2.8-9.112; Quattro keeps its frozen build until it picks up the trunk | the battery A/B (#10, 2026-10-27, console only on the G16) found no win at idle: ranking efficiency or inverted, wake_preferred all and wake_pack each within 0.03 W of stock, all three together 0.14 W worse; RAPL package power is only 0.36-0.43 W at idle, so the cores have almost nothing left to save. The light-load half was not run; the CPU-setting A/B (#328) found nothing under light load either |
 | 0028, the lock takes typing after an NVIDIA VT switch (#302, #393) | omarchy RC | RC 4.5.0-3.101 | upstream's omacom/omarchy#17277 (`00e4a1223` on `v4-5-0`) is in v4.5.0, the release this build is based on. It made `LockView.qml` give the password field its focus back after a VT switch and the first blank countdown after a resume 15 s; Hyprland's [seat-leave](#hyprland-seat-leave) patch stays for other Qt windows |
 | 0014-0015, webcam menu guard from udev | omarchy, both channels | RC 4.5.0-3.101; Quattro with its move to the 4.5 recipes (#411) | upstream's omacom/omarchy#15910 (`7388fe251` on `v4-5-0`, merged on `quattro` as `2afe8589`) is in v4.5.0, with the same `bin/omarchy-hw-webcam` RC's patches made (Quattro's older 0015, `6c7d7001` alone, lacked #15910's v4l2loopback fix). Measured on the G16 at `6c7d7001`: 125 ms per call with the camera awake about 2.6 s, against about 5.5 ms with it left suspended. Formerly issue #30 |
